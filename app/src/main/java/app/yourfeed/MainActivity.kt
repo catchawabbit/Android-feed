@@ -31,12 +31,15 @@ import app.yourfeed.ui.YourFeedTheme
 import kotlinx.coroutines.launch
 
 /**
- * Opening the app from the app drawer shows Settings: access, feed layout, widgets, news topics.
+ * Opening the app from the app drawer shows Settings: access, feed layout and widgets.
  * The left-swipe page itself is served by [app.yourfeed.overlay.FeedOverlayService].
  */
 class MainActivity : ComponentActivity() {
 
     private var picking by mutableStateOf(false)
+
+    /** Opened from the feed's Add widget button: go straight back to the home screen when done. */
+    private var pickerFromFeed = false
     /** Counts requests to jump to Edit feed, so each tap on the feed's button scrolls again. */
     private var editFeedRequests by mutableIntStateOf(0)
 
@@ -54,7 +57,7 @@ class MainActivity : ComponentActivity() {
                 Surface(Modifier.fillMaxSize(), color = MaterialTheme.colorScheme.surface) {
                     val padding = WindowInsets.systemBars.asPaddingValues()
                     if (picking) {
-                        WidgetPicker(padding, onPick = ::addWidget, onBack = { picking = false })
+                        WidgetPicker(padding, onPick = ::addWidget, onBack = ::closePicker)
                     } else {
                         SettingsScreen(padding, onAddWidget = { picking = true }, editFeedRequest = editFeedRequests)
                     }
@@ -71,7 +74,10 @@ class MainActivity : ComponentActivity() {
     /** The feed's buttons open this screen straight on the widget picker or on Edit feed. */
     private fun handle(intent: Intent?) {
         when (intent?.getStringExtra(EXTRA_SHOW)) {
-            SHOW_WIDGET_PICKER -> picking = true
+            SHOW_WIDGET_PICKER -> {
+                picking = true
+                pickerFromFeed = true
+            }
             SHOW_EDIT_FEED -> {
                 picking = false
                 editFeedRequests++
@@ -121,7 +127,15 @@ class MainActivity : ComponentActivity() {
         val tallDp = info.minHeight / resources.displayMetrics.density
         val size = if (tallDp > 180) 2 else 1
         lifecycleScope.launch { FeedSettings(this@MainActivity).addWidget(id, size) }
+        closePicker()
+    }
+
+    private fun closePicker() {
         picking = false
+        if (pickerFromFeed) {
+            pickerFromFeed = false
+            finish()
+        }
     }
 
     private fun cancelAdding() {

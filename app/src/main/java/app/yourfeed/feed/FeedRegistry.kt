@@ -2,21 +2,14 @@ package app.yourfeed.feed
 
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.Apps
+import androidx.compose.material.icons.rounded.FlashOn
 import androidx.compose.material.icons.rounded.Chat
-import androidx.compose.material.icons.rounded.CheckCircle
-import androidx.compose.material.icons.rounded.DirectionsCar
-import androidx.compose.material.icons.rounded.Email
 import androidx.compose.material.icons.rounded.Event
-import androidx.compose.material.icons.rounded.FlightTakeoff
 import androidx.compose.material.icons.rounded.HourglassEmpty
-import androidx.compose.material.icons.rounded.Language
-import androidx.compose.material.icons.rounded.LocalShipping
-import androidx.compose.material.icons.rounded.MailOutline
 import androidx.compose.material.icons.rounded.MusicNote
 import androidx.compose.material.icons.rounded.PhotoLibrary
 import androidx.compose.material.icons.rounded.Search
 import androidx.compose.material.icons.rounded.ShowChart
-import androidx.compose.material.icons.rounded.SportsSoccer
 import androidx.compose.material.icons.rounded.Today
 import androidx.compose.material.icons.rounded.WbSunny
 import androidx.compose.material.icons.rounded.Widgets
@@ -39,26 +32,25 @@ data class FeedBlock(
 object FeedRegistry {
     const val AT_A_GLANCE = "glance"
     const val SEARCH = "search"
+    const val RIGHT_NOW = "now"
 
+    /**
+     * The feed's own sections, in their default order. They only cover what no single app's widget
+     * can: things that combine several sources. Everything else (Gmail, Outlook, To Do, Keep,
+     * FotMob, theScore...) is a widget the user adds.
+     */
     val all: List<FeedBlock> = listOf(
         FeedBlock(SEARCH, "Search", Icons.Rounded.Search, 0, "Google search and voice search"),
         FeedBlock(AT_A_GLANCE, "At a glance", Icons.Rounded.Today, 1, "Date, weather and next event"),
+        FeedBlock(RIGHT_NOW, "Right now", Icons.Rounded.FlashOn, 1, "Only what matters this moment"),
         FeedBlock("apps", "Apps", Icons.Rounded.Apps, 1, "Suggested and recent apps"),
-        FeedBlock("travel", "Travel", Icons.Rounded.FlightTakeoff, 3, "Flights and hotels from Gmail and Outlook"),
-        FeedBlock("weather", "Weather", Icons.Rounded.WbSunny, 1, "Open-Meteo"),
-        FeedBlock("media", "Now playing", Icons.Rounded.MusicNote, 1, "YouTube Music and other players"),
-        FeedBlock("next", "Up next", Icons.Rounded.Event, 1, "All calendars on the phone"),
-        FeedBlock("commute", "Commute", Icons.Rounded.DirectionsCar, 3, "Google Maps travel times"),
         FeedBlock("messages", "Messages & calls", Icons.Rounded.Chat, 1, "Calls, SMS, WhatsApp, Telegram, Signal"),
-        FeedBlock("gmail", "Gmail", Icons.Rounded.Email, 2, "Gmail unread and important"),
-        FeedBlock("outlook", "Outlook", Icons.Rounded.MailOutline, 2, "Outlook unread and flagged"),
-        FeedBlock("tasks", "Tasks", Icons.Rounded.CheckCircle, 2, "Microsoft To Do and Keep reminders"),
-        FeedBlock("screen", "Screen time", Icons.Rounded.HourglassEmpty, 1, "Android usage access"),
-        FeedBlock("teams", "Your teams", Icons.Rounded.SportsSoccer, 3, "Liverpool, Man City, Bayern, Cowboys, 49ers, Mavericks, Lakers, national teams"),
-        FeedBlock("parcels", "Packages", Icons.Rounded.LocalShipping, 3, "17TRACK and shipping emails"),
-        FeedBlock("stocks", "Stocks", Icons.Rounded.ShowChart, 3, "TradingView list, IBKR, Trade Republic"),
+        FeedBlock("next", "Up next", Icons.Rounded.Event, 1, "All calendars on the phone"),
+        FeedBlock("weather", "Forecast", Icons.Rounded.WbSunny, 1, "Hourly and 5-day forecast"),
+        FeedBlock("media", "Now playing", Icons.Rounded.MusicNote, 1, "YouTube Music and other players"),
         FeedBlock("photo", "On this day", Icons.Rounded.PhotoLibrary, 1, "Photos on the phone"),
-        FeedBlock("news", "News", Icons.Rounded.Language, 1, "Your topics, from Google News and design sites"),
+        FeedBlock("screen", "Screen time", Icons.Rounded.HourglassEmpty, 1, "Android usage access"),
+        FeedBlock("stocks", "Stocks", Icons.Rounded.ShowChart, 3, "IBKR and Trade Republic in one total"),
     )
 
     val ids: List<String> = all.map { it.id }
@@ -70,7 +62,7 @@ object FeedRegistry {
         ?: if (id.startsWith(app.yourfeed.data.Widgets.PREFIX)) FeedBlock(id, "Widget", Icons.Rounded.Widgets, 1, "") else null
 
     /** Sections that are built. The rest stay out of the feed until their stage arrives. */
-    private val built = setOf(SEARCH, AT_A_GLANCE, "apps", "weather", "media", "next", "messages", "screen", "photo", "news")
+    private val built = setOf(SEARCH, AT_A_GLANCE, RIGHT_NOW, "apps", "weather", "media", "next", "messages", "screen", "photo")
 
     /** Why a section can't be shown yet, or null if it can. */
     fun unavailableReason(id: String): String? {

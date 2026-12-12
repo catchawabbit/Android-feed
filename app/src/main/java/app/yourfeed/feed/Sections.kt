@@ -28,6 +28,8 @@ import androidx.compose.material.icons.rounded.CallMissed
 import androidx.compose.material.icons.rounded.CallReceived
 import androidx.compose.material.icons.rounded.Chat
 import androidx.compose.material.icons.rounded.Event
+import androidx.compose.material.icons.rounded.ExpandLess
+import androidx.compose.material.icons.rounded.ExpandMore
 import androidx.compose.material.icons.rounded.Headphones
 import androidx.compose.material.icons.rounded.HourglassEmpty
 import androidx.compose.material.icons.rounded.Language
@@ -51,6 +53,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableLongStateOf
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
@@ -127,7 +130,13 @@ fun AtAGlanceBlock() {
         Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
             weather?.let { w ->
                 WeatherIcon(w.code, w.isDay, size = 20.dp)
-                Text("${w.temp}° · ${w.description}", style = MaterialTheme.typography.bodyLarge, color = MaterialTheme.colorScheme.onSurface)
+                Text(
+                    "${w.temp}° · ${w.description}",
+                    style = MaterialTheme.typography.bodyLarge,
+                    color = MaterialTheme.colorScheme.onSurface,
+                    modifier = Modifier.clip(RoundedCornerShape(8.dp)).clickable { openWeather(context) },
+                )
+                Text("H ${w.high}° L ${w.low}°", style = MaterialTheme.typography.bodyLarge, color = MaterialTheme.colorScheme.onSurfaceVariant)
             } ?: Text(greeting, style = MaterialTheme.typography.bodyLarge, color = MaterialTheme.colorScheme.onSurfaceVariant)
         }
         if (next != null) {
@@ -210,7 +219,7 @@ fun WeatherBlock() {
     val weather by FeedData.weather.collectAsStateWithLifecycle()
     val hasLocation = rememberAccess(Access::location)
     Column {
-        SectionHeader("Weather" + (weather?.place?.takeIf { it.isNotBlank() }?.let { " · $it" } ?: ""))
+        SectionHeader("Forecast" + (weather?.place?.takeIf { it.isNotBlank() }?.let { " · $it" } ?: ""))
         val w = weather
         if (w == null) {
             TileGroup(1) {
@@ -222,37 +231,17 @@ fun WeatherBlock() {
             }
             return@Column
         }
-        TileGroup(2) { index ->
-            if (index == 0) {
-                Row(
-                    Modifier
-                        .clickable { openWeather(context) }
-                        .padding(horizontal = 20.dp, vertical = 16.dp),
-                    verticalAlignment = Alignment.CenterVertically,
-                ) {
-                    Column(Modifier.weight(1f)) {
-                        Text("${w.temp}°", style = MaterialTheme.typography.displayMedium, color = MaterialTheme.colorScheme.onSurface)
-                        Text(
-                            "${w.description} · Feels ${w.feelsLike}°",
-                            style = MaterialTheme.typography.bodyLarge,
-                            color = MaterialTheme.colorScheme.onSurface,
-                        )
-                        Text(
-                            "H ${w.high}° · L ${w.low}°" + if (w.rainChance >= 30) " · Rain ${w.rainChance}% later" else "",
-                            style = MaterialTheme.typography.bodyMedium,
-                            color = MaterialTheme.colorScheme.onSurfaceVariant,
-                        )
-                    }
-                    WeatherIcon(w.code, w.isDay, size = 56.dp)
+        // The current temperature is in At a glance; this section is the forecast only.
+        TileGroup(1) {
+            Column(
+                Modifier.clickable { openWeather(context) }.padding(horizontal = 12.dp, vertical = 14.dp),
+                verticalArrangement = Arrangement.spacedBy(14.dp),
+            ) {
+                Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
+                    w.hours.forEach { h -> ForecastCell(h.label, h.code, h.isDay, "${h.temp}°") }
                 }
-            } else {
-                Column(Modifier.padding(horizontal = 12.dp, vertical = 14.dp), verticalArrangement = Arrangement.spacedBy(14.dp)) {
-                    Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
-                        w.hours.forEach { h -> ForecastCell(h.label, h.code, h.isDay, "${h.temp}°") }
-                    }
-                    Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
-                        w.days.forEach { d -> ForecastCell(d.label, d.code, true, "${d.high}°", "${d.low}°") }
-                    }
+                Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
+                    w.days.forEach { d -> ForecastCell(d.label, d.code, true, "${d.high}°", "${d.low}°") }
                 }
             }
         }
@@ -273,7 +262,7 @@ private fun ForecastCell(label: String, code: Int, isDay: Boolean, value: String
 }
 
 /** Pixel's weather lives in the Google app; fall back to a web search. */
-private fun openWeather(context: Context) {
+internal fun openWeather(context: Context) {
     if (!Apps.openUri(context, "dynact://velour/weather/ProxyActivity")) {
         Apps.openUri(context, "https://www.google.com/search?q=weather")
     }
@@ -508,6 +497,7 @@ fun ScreenTimeBlock() {
     val context = LocalContext.current
     val usage by FeedData.screenTime.collectAsStateWithLifecycle()
     val hasAccess = rememberAccess(Access::usage)
+    var expanded by remember { mutableStateOf(false) }
     Column {
         SectionHeader("Screen time") { AppIcons(listOf(Pkg.WELLBEING)) }
         val u = usage
@@ -516,37 +506,56 @@ fun ScreenTimeBlock() {
                 !hasAccess -> SetupTile(Icons.Rounded.HourglassEmpty, "Allow usage access", "Shows today's screen time and top apps")
                 u == null -> QuietTile("Counting…")
                 else -> Column(
-                    Modifier.clickable { Apps.open(context, Pkg.WELLBEING) }.padding(horizontal = 20.dp, vertical = 16.dp),
+                    // One line by default; tap for the detail.
+                    Modifier.clickable { expanded = !expanded }.padding(horizontal = 20.dp, vertical = 14.dp),
                     verticalArrangement = Arrangement.spacedBy(12.dp),
                 ) {
-                    Row(verticalAlignment = Alignment.Bottom) {
-                        Text(minutesLabel(u.totalMinutes), style = MaterialTheme.typography.headlineMedium, color = MaterialTheme.colorScheme.onSurface)
-                        Spacer(Modifier.weight(1f))
-                        Text("${u.unlocks} unlocks", style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                    Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                        Text(minutesLabel(u.totalMinutes), style = MaterialTheme.typography.titleLarge, color = MaterialTheme.colorScheme.onSurface)
+                        Text("today", style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.weight(1f))
+                        u.top.firstOrNull()?.let { top ->
+                            AppIcon(top.pkg, size = 22.dp, clickable = false)
+                            Text("${top.label} ${minutesLabel(top.minutes)}", style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 1)
+                        }
+                        Icon(
+                            if (expanded) Icons.Rounded.ExpandLess else Icons.Rounded.ExpandMore,
+                            contentDescription = if (expanded) "Less" else "More",
+                            tint = MaterialTheme.colorScheme.onSurfaceVariant,
+                        )
                     }
-                    if (u.yesterdayMinutes > 0) {
+                    if (expanded) {
                         val diff = u.totalMinutes - u.yesterdayMinutes
                         Text(
-                            "${minutesLabel(kotlin.math.abs(diff))} ${if (diff >= 0) "more" else "less"} than all of yesterday",
+                            "${u.unlocks} unlocks" + if (u.yesterdayMinutes > 0) {
+                                " · ${minutesLabel(kotlin.math.abs(diff))} ${if (diff >= 0) "more" else "less"} than all of yesterday"
+                            } else {
+                                ""
+                            },
                             style = MaterialTheme.typography.bodyMedium,
                             color = MaterialTheme.colorScheme.onSurfaceVariant,
                         )
-                    }
-                    val max = (u.top.maxOfOrNull { it.minutes } ?: 1).coerceAtLeast(1)
-                    u.top.forEach { app ->
-                        Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-                            AppIcon(app.pkg, size = 28.dp)
-                            Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(4.dp)) {
-                                Row {
-                                    Text(app.label, style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurface, modifier = Modifier.weight(1f), maxLines = 1)
-                                    Text(minutesLabel(app.minutes), style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                        val max = (u.top.maxOfOrNull { it.minutes } ?: 1).coerceAtLeast(1)
+                        u.top.forEach { app ->
+                            Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+                                AppIcon(app.pkg, size = 28.dp)
+                                Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                                    Row {
+                                        Text(app.label, style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurface, modifier = Modifier.weight(1f), maxLines = 1)
+                                        Text(minutesLabel(app.minutes), style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                                    }
+                                    Box(
+                                        Modifier.fillMaxWidth(app.minutes.toFloat() / max).height(4.dp).clip(CircleShape)
+                                            .background(MaterialTheme.colorScheme.primary),
+                                    )
                                 }
-                                Box(
-                                    Modifier.fillMaxWidth(app.minutes.toFloat() / max).height(4.dp).clip(CircleShape)
-                                        .background(MaterialTheme.colorScheme.primary),
-                                )
                             }
                         }
+                        Text(
+                            "Open Digital Wellbeing",
+                            style = MaterialTheme.typography.labelLarge,
+                            color = MaterialTheme.colorScheme.primary,
+                            modifier = Modifier.clip(CircleShape).clickable { Apps.open(context, Pkg.WELLBEING) }.padding(vertical = 4.dp),
+                        )
                     }
                 }
             }
@@ -599,43 +608,6 @@ fun MemoriesBlock() {
                             )
                         }
                     }
-                }
-            }
-        }
-    }
-}
-
-// --- News --------------------------------------------------------------------------------------
-
-@Composable
-fun NewsBlock() {
-    val context = LocalContext.current
-    val news by FeedData.news.collectAsStateWithLifecycle()
-    val loading by FeedData.loadingNetwork.collectAsStateWithLifecycle()
-    Column {
-        SectionHeader("News") { AppIcons(listOf(Pkg.GOOGLE_NEWS)) }
-        if (news.isEmpty()) {
-            TileGroup(1) { QuietTile(if (loading) "Getting headlines…" else "No headlines right now") }
-            return@Column
-        }
-        val shown = news.take(8)
-        TileGroup(shown.size) { i ->
-            val n = shown[i]
-            Row(
-                Modifier.clickable { Apps.openUri(context, n.link) }.padding(horizontal = 16.dp, vertical = 12.dp),
-                verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.spacedBy(14.dp),
-            ) {
-                Icon(Icons.Rounded.Language, contentDescription = null, tint = MaterialTheme.colorScheme.primary, modifier = Modifier.size(20.dp))
-                Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
-                    Text(n.title, style = MaterialTheme.typography.bodyLarge, color = MaterialTheme.colorScheme.onSurface, maxLines = 3, overflow = TextOverflow.Ellipsis)
-                    Text(
-                        listOf(n.source, n.topic, if (n.time > 0) ago(context, n.time) else "").filter { it.isNotBlank() }.joinToString(" · "),
-                        style = MaterialTheme.typography.bodySmall,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant,
-                        maxLines = 1,
-                        overflow = TextOverflow.Ellipsis,
-                    )
                 }
             }
         }

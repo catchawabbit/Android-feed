@@ -94,28 +94,30 @@ class OverlayWindow(
     /** True while the launcher is in the background; an overlay layer must then not cover other apps. */
     private var launcherPaused = false
 
-    /** True from the moment the feed opens an app until the launcher is back in front. */
-    private var hiddenForLaunch = false
-
-    /** If the launcher never went to the background, nothing opened after all: show the feed again. */
-    private val unhideIfNothingOpened = Runnable {
-        if (hiddenForLaunch && !launcherPaused) {
-            hiddenForLaunch = false
-            updateWindow()
-        }
-    }
-
     private val launchListener: () -> Unit = {
         // Android only lets the feed open an app while the feed is on screen, so it can't vanish
-        // first. It fades out at once instead, while the app's own opening animation plays.
-        root.removeCallbacks(unhideIfNothingOpened)
+        // first. It fades out at once instead, while the app's own opening animation plays,
+        // and then closes for good: coming back home shows the normal home screen.
         root.animate().cancel()
         root.animate().alpha(0f).setDuration(LAUNCH_FADE_MS).withEndAction {
-            hiddenForLaunch = true
-            updateWindow()
+            setProgress(0f, notifyLauncher = true)
             root.alpha = 1f
         }.start()
-        root.postDelayed(unhideIfNothingOpened, 1500)
+    }
+
+    /**
+     * Backup for when the launcher doesn't report leaving the home screen: if something else takes
+     * over the screen while the feed is open (Recents, an app opened from a widget), close the feed.
+     */
+    private var focused = false
+    private val closeIfFocusLost = Runnable {
+        if (!focused && progress > 0f && !launcherPaused) setProgress(0f, notifyLauncher = true)
+    }
+
+    override fun onFocusChanged(hasFocus: Boolean) {
+        focused = hasFocus
+        root.removeCallbacks(closeIfFocusLost)
+        if (!hasFocus && progress >= 1f) root.postDelayed(closeIfFocusLost, FOCUS_GRACE_MS)
     }
 
     /** True when the permission changed since this window was made, so it must be rebuilt. */
@@ -180,7 +182,7 @@ class OverlayWindow(
     fun detach() {
         animator?.cancel()
         animator = null
-        root.removeCallbacks(unhideIfNothingOpened)
+        root.removeCallbacks(closeIfFocusLost)
         root.animate().cancel()
         if (Apps.onLaunched === launchListener) Apps.onLaunched = null
         Widgets.stopListening()
@@ -214,17 +216,18 @@ class OverlayWindow(
 
     fun pause() {
         launcherPaused = true
+        // Leaving the home screen closes the feed for good, so it can never come back on top of
+        // an app (for example one opened from Recents).
+        root.animate().cancel()
+        root.alpha = 1f
+        root.removeCallbacks(closeIfFocusLost)
+        if (progress > 0f) setProgress(0f, notifyLauncher = true)
         owner.onPause()
         updateWindow()
     }
 
     fun resume() {
         launcherPaused = false
-        // Back on the home screen: the feed is still open where it was, as with Google's feed.
-        hiddenForLaunch = false
-        root.removeCallbacks(unhideIfNothingOpened)
-        root.animate().cancel()
-        root.alpha = 1f
         if (progress >= 1f) owner.onResume()
         updateWindow()
     }
@@ -268,7 +271,7 @@ class OverlayWindow(
         if (!attached) return
         progress = value.coerceIn(0f, 1f)
         root.translationX = -(1f - progress) * screenWidth
-        root.visibility = if (progress > 0f && !launcherPaused && !hiddenForLaunch) View.VISIBLE else View.INVISIBLE
+        root.visibility = if (progress > 0f && !launcherPaused) View.VISIBLE else View.INVISIBLE
         updateWindow()
         val wasOpen = owner.isResumed
         if (progress >= 1f) owner.onResume() else owner.onPause()
@@ -289,7 +292,7 @@ class OverlayWindow(
      */
     private fun updateWindow() {
         if (!attached) return
-        val shown = progress > 0f && !launcherPaused && !hiddenForLaunch
+        val shown = progress > 0f && !launcherPaused
         root.visibility = if (shown) View.VISIBLE else View.INVISIBLE
         val radius = if (shown && blurAvailable.value) (progress * MAX_BLUR).toInt() else 0
         var flags = if (shown) OPEN_FLAGS else CLOSED_FLAGS
@@ -316,6 +319,7 @@ class OverlayWindow(
         const val MAX_BLUR = 90
         const val MAX_PASS_THROUGH_ALPHA = 0.8f
         const val LAUNCH_FADE_MS = 120L
+        const val FOCUS_GRACE_MS = 400L
 
         const val OPEN_FLAGS = WindowManager.LayoutParams.FLAG_LAYOUT_IN_SCREEN or
             WindowManager.LayoutParams.FLAG_HARDWARE_ACCELERATED or

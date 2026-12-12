@@ -11,8 +11,6 @@ import app.yourfeed.data.CallsSource
 import app.yourfeed.data.FeedNotificationListener
 import app.yourfeed.data.MediaSource
 import app.yourfeed.data.Memory
-import app.yourfeed.data.NewsItem
-import app.yourfeed.data.NewsSource
 import app.yourfeed.data.PhotosSource
 import app.yourfeed.data.RecentAppsSource
 import app.yourfeed.data.ScreenTime
@@ -32,7 +30,7 @@ import kotlinx.coroutines.launch
 
 /**
  * Everything the feed shows, kept in memory and refreshed each time the feed opens.
- * Phone data is re-read every time (it is fast); weather and news at most every 15 minutes.
+ * Phone data is re-read every time (it is fast); weather at most every 15 minutes.
  */
 object FeedData {
     private const val TAG = "YourFeedData"
@@ -46,7 +44,6 @@ object FeedData {
     private val _status = MutableStateFlow<Status?>(null)
     private val _screenTime = MutableStateFlow<ScreenTime?>(null)
     private val _memories = MutableStateFlow<List<Memory>>(emptyList())
-    private val _news = MutableStateFlow<List<NewsItem>>(emptyList())
     private val _apps = MutableStateFlow<AppsNow?>(null)
     private val _loadingNetwork = MutableStateFlow(false)
     private val _refreshes = MutableStateFlow(0)
@@ -57,7 +54,6 @@ object FeedData {
     val status: StateFlow<Status?> = _status.asStateFlow()
     val screenTime: StateFlow<ScreenTime?> = _screenTime.asStateFlow()
     val memories: StateFlow<List<Memory>> = _memories.asStateFlow()
-    val news: StateFlow<List<NewsItem>> = _news.asStateFlow()
     val apps: StateFlow<AppsNow?> = _apps.asStateFlow()
     val loadingNetwork: StateFlow<Boolean> = _loadingNetwork.asStateFlow()
 
@@ -102,11 +98,6 @@ object FeedData {
                 }.join()
                 // A failed load is retried the next time the feed opens, not 15 minutes later.
                 if (!weatherOk) lastNetwork = 0L
-                guard("news") {
-                    val topics = FeedSettings(app).newsTopics.first()
-                    val items = NewsSource.load(topics)
-                    if (items.isNotEmpty()) _news.value = items else lastNetwork = 0L
-                }
                 _loadingNetwork.value = false
             }
         }

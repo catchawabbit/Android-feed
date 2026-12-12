@@ -1,7 +1,6 @@
 package app.yourfeed.feed
 
 import android.content.Context
-import app.yourfeed.data.NewsSource
 import app.yourfeed.data.Widgets
 import androidx.datastore.core.DataStore
 import androidx.datastore.preferences.core.Preferences
@@ -54,15 +53,6 @@ class FeedSettings(context: Context) {
         store.edit { prefs -> prefs[WIDGET_SIZES] = encodeSizes(decodeSizes(prefs[WIDGET_SIZES]) + (widgetId to size)) }
     }
 
-    /** News topics, in the user's order. Starts from their Google interests. */
-    val newsTopics: Flow<List<String>> = store.data.map { prefs ->
-        prefs[TOPICS]?.split('\n')?.filter { it.isNotBlank() } ?: NewsSource.defaultTopics
-    }
-
-    suspend fun setNewsTopics(topics: List<String>) {
-        store.edit { it[TOPICS] = topics.joinToString("\n") }
-    }
-
     suspend fun setOrder(ids: List<String>) {
         store.edit { it[ORDER] = ids.joinToString(",") }
     }
@@ -82,7 +72,6 @@ class FeedSettings(context: Context) {
         private val ORDER = stringPreferencesKey("order")
         private val HIDDEN = stringSetPreferencesKey("hidden")
         private val DARK = booleanPreferencesKey("dark")
-        private val TOPICS = stringPreferencesKey("news_topics")
         private val WIDGET_SIZES = stringPreferencesKey("widget_sizes")
 
         private fun decodeSizes(s: String?): Map<Int, Int> = s.orEmpty().split(',').mapNotNull {

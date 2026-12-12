@@ -18,7 +18,7 @@ import java.util.Locale
 import kotlin.coroutines.resume
 import kotlin.math.roundToInt
 
-data class WeatherHour(val label: String, val temp: Int, val code: Int, val isDay: Boolean)
+data class WeatherHour(val label: String, val temp: Int, val code: Int, val isDay: Boolean, val rainChance: Int, val hour: Int)
 data class WeatherDay(val label: String, val code: Int, val high: Int, val low: Int, val rainChance: Int)
 
 data class Weather(
@@ -81,6 +81,8 @@ object WeatherSource {
                     temp = hourly.getJSONArray("temperature_2m").getDouble(i).roundToInt(),
                     code = hourly.getJSONArray("weather_code").getInt(i),
                     isDay = hourly.getJSONArray("is_day").getInt(i) == 1,
+                    rainChance = hourly.getJSONArray("precipitation_probability").optInt(i, 0),
+                    hour = t.hour,
                 )
             }
         // Chance of rain for what's left of today, not the whole day.

@@ -26,6 +26,12 @@ class OverlayRootView(
         fun onBack()
         fun onDragBy(dxPx: Float)
         fun onDragEnd(velocityX: Float)
+        fun onFocusChanged(hasFocus: Boolean)
+    }
+
+    override fun onWindowFocusChanged(hasWindowFocus: Boolean) {
+        super.onWindowFocusChanged(hasWindowFocus)
+        listener.onFocusChanged(hasWindowFocus)
     }
 
     private val touchSlop = ViewConfiguration.get(context).scaledTouchSlop

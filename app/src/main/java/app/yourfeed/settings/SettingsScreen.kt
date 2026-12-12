@@ -68,7 +68,6 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import app.yourfeed.data.Access
 import app.yourfeed.data.Apps
 import app.yourfeed.data.FeedNotificationListener
-import app.yourfeed.data.NewsSource
 import app.yourfeed.data.Widgets
 import app.yourfeed.feed.FeedData
 import app.yourfeed.feed.FeedRegistry
@@ -77,7 +76,7 @@ import app.yourfeed.ui.SectionHeader
 import app.yourfeed.ui.TileGroup
 import kotlinx.coroutines.launch
 
-/** The app's own screen: what the feed may read, the feed's layout, news topics and look. */
+/** The app's own screen: what the feed may read, the feed's layout and look. */
 @Composable
 fun SettingsScreen(contentPadding: PaddingValues, onAddWidget: () -> Unit, editFeedRequest: Int = 0) {
     val context = LocalContext.current
@@ -92,7 +91,6 @@ fun SettingsScreen(contentPadding: PaddingValues, onAddWidget: () -> Unit, editF
 
     val order by settings.order.collectAsStateWithLifecycle(initialValue = FeedRegistry.ids)
     val hidden by settings.hidden.collectAsStateWithLifecycle(initialValue = emptySet())
-    val topics by settings.newsTopics.collectAsStateWithLifecycle(initialValue = NewsSource.defaultTopics)
     val dark by settings.darkTheme.collectAsStateWithLifecycle(initialValue = true)
     val widgetSizes by settings.widgetSizes.collectAsStateWithLifecycle(initialValue = emptyMap())
 
@@ -193,10 +191,6 @@ fun SettingsScreen(contentPadding: PaddingValues, onAddWidget: () -> Unit, editF
                     }
                 }
             }
-        }
-
-        item(key = "topics") {
-            NewsTopics(topics) { updated -> scope.launch { settings.setNewsTopics(updated) } }
         }
 
         item(key = "look") {
@@ -338,42 +332,6 @@ private fun openNotificationAccess(context: Context) {
 
 private fun openAppDetails(context: Context) {
     Apps.start(context, Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS, Uri.parse("package:${context.packageName}")))
-}
-
-// --- News topics -------------------------------------------------------------------------------
-
-@Composable
-private fun NewsTopics(topics: List<String>, onChange: (List<String>) -> Unit) {
-    var draft by remember { mutableStateOf("") }
-    fun add() {
-        val t = draft.trim()
-        if (t.isNotEmpty() && topics.none { it.equals(t, ignoreCase = true) }) onChange(topics + t)
-        draft = ""
-    }
-    SectionHeader("News topics") {
-        TextButton(onClick = { onChange(NewsSource.defaultTopics) }) { Text("Reset") }
-    }
-    TileGroup(topics.size + 1) { i ->
-        if (i < topics.size) {
-            Row(Modifier.padding(start = 20.dp, end = 8.dp), verticalAlignment = Alignment.CenterVertically) {
-                Text(topics[i], style = MaterialTheme.typography.bodyLarge, color = MaterialTheme.colorScheme.onSurface, modifier = Modifier.weight(1f))
-                IconButton(onClick = { onChange(topics - topics[i]) }) { Icon(Icons.Rounded.Close, contentDescription = "Remove ${topics[i]}") }
-            }
-        } else {
-            Row(Modifier.padding(start = 12.dp, end = 8.dp, top = 8.dp, bottom = 8.dp), verticalAlignment = Alignment.CenterVertically) {
-                OutlinedTextField(
-                    value = draft,
-                    onValueChange = { draft = it },
-                    placeholder = { Text("Add a topic, team or person") },
-                    singleLine = true,
-                    keyboardOptions = KeyboardOptions(imeAction = ImeAction.Done),
-                    keyboardActions = KeyboardActions(onDone = { add() }),
-                    modifier = Modifier.weight(1f),
-                )
-                IconButton(onClick = { add() }) { Icon(Icons.Rounded.Add, contentDescription = "Add topic") }
-            }
-        }
-    }
 }
 
 // --- Launcher ----------------------------------------------------------------------------------
