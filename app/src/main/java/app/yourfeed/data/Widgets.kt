@@ -43,8 +43,83 @@ object Widgets {
         manager(context).getInstalledProvidersForProfile(Process.myUserHandle())
             .sortedWith(compareBy({ Apps.label(context, it.provider.packageName).lowercase() }, { it.loadLabel(context.packageManager) }))
 
+    /**
+     * A widget's taps start their app through the context its view was made with, so the view
+     * gets one that tells the feed, which then steps aside just as it does for its own sections.
+     */
     fun createView(context: Context, widgetId: Int, info: AppWidgetProviderInfo): AppWidgetHostView =
-        host(context).createView(context, widgetId, info)
+        host(context).createView(LaunchReportingContext(context), widgetId, info)
+
+    /**
+     * A widget button can also just play, pause or refresh. So the feed only steps aside once
+     * usage records show another app came to the front; without usage access it steps aside anyway.
+     */
+    private fun reportIfAppOpened(context: Context) {
+        if (!Access.usage(context)) {
+            Apps.onLaunched?.invoke()
+            return
+        }
+        val since = System.currentTimeMillis() - 200
+        val usage = context.getSystemService(android.app.usage.UsageStatsManager::class.java)
+        val homes = context.packageManager.queryIntentActivities(
+            android.content.Intent(android.content.Intent.ACTION_MAIN).addCategory(android.content.Intent.CATEGORY_HOME), 0,
+        ).map { it.activityInfo.packageName }.toSet() + context.packageName
+        val handler = android.os.Handler(android.os.Looper.getMainLooper())
+        var tries = 0
+        val check = object : Runnable {
+            override fun run() {
+                val events = usage.queryEvents(since, System.currentTimeMillis() + 1000)
+                val event = android.app.usage.UsageEvents.Event()
+                while (events.hasNextEvent()) {
+                    events.getNextEvent(event)
+                    if (event.eventType == android.app.usage.UsageEvents.Event.ACTIVITY_RESUMED && event.packageName !in homes) {
+                        Apps.onLaunched?.invoke()
+                        return
+                    }
+                }
+                if (++tries < CHECKS) handler.postDelayed(this, CHECK_EVERY_MS)
+            }
+        }
+        handler.postDelayed(check, CHECK_EVERY_MS)
+    }
+
+    private const val CHECKS = 12
+    private const val CHECK_EVERY_MS = 150L
+
+    private class LaunchReportingContext(base: Context) : android.content.ContextWrapper(base) {
+        override fun startIntentSender(
+            intent: android.content.IntentSender,
+            fillInIntent: android.content.Intent?,
+            flagsMask: Int,
+            flagsValues: Int,
+            extraFlags: Int,
+        ) {
+            super.startIntentSender(intent, fillInIntent, flagsMask, flagsValues, extraFlags)
+            reportIfAppOpened(this)
+        }
+
+        override fun startIntentSender(
+            intent: android.content.IntentSender,
+            fillInIntent: android.content.Intent?,
+            flagsMask: Int,
+            flagsValues: Int,
+            extraFlags: Int,
+            options: android.os.Bundle?,
+        ) {
+            super.startIntentSender(intent, fillInIntent, flagsMask, flagsValues, extraFlags, options)
+            reportIfAppOpened(this)
+        }
+
+        override fun startActivity(intent: android.content.Intent) {
+            super.startActivity(intent)
+            reportIfAppOpened(this)
+        }
+
+        override fun startActivity(intent: android.content.Intent, options: android.os.Bundle?) {
+            super.startActivity(intent, options)
+            reportIfAppOpened(this)
+        }
+    }
 
     fun delete(context: Context, widgetId: Int) {
         runCatching { host(context).deleteAppWidgetId(widgetId) }
