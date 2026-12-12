@@ -60,7 +60,11 @@ fun FeedScreen(
     ) {
         header()
         items(blocks, key = { it.id }) { block ->
-            if (block.id == FeedRegistry.AT_A_GLANCE) AtAGlance() else PlaceholderBlock(block)
+            when (block.id) {
+                FeedRegistry.SEARCH -> SearchBar()
+                FeedRegistry.AT_A_GLANCE -> AtAGlance()
+                else -> PlaceholderBlock(block)
+            }
         }
         item(key = "footer") {
             Text(

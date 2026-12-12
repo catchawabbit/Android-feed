@@ -17,7 +17,9 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.systemBars
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
+import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.ComposeView
@@ -28,7 +30,9 @@ import androidx.savedstate.setViewTreeSavedStateRegistryOwner
 import app.yourfeed.R
 import app.yourfeed.feed.FeedScreen
 import app.yourfeed.feed.FeedSettings
+import app.yourfeed.ui.LocalGlass
 import app.yourfeed.ui.YourFeedTheme
+import java.util.function.Consumer
 import com.google.android.libraries.launcherclient.ILauncherOverlayCallback
 import kotlin.math.abs
 
@@ -65,6 +69,13 @@ class OverlayWindow(
         title = "YourFeedOverlay"
     }
 
+    /** Whether the system can blur behind windows right now (off in battery saver, for one). */
+    private val blurAvailable = mutableStateOf(windowManager.isCrossWindowBlurEnabled)
+    private val blurListener = Consumer<Boolean> { enabled ->
+        blurAvailable.value = enabled
+        updateWindow()
+    }
+
     private var progress = 0f
     private var animator: ValueAnimator? = null
     private var attached = false
@@ -82,9 +93,15 @@ class OverlayWindow(
                 setContent {
                     val settings = remember { FeedSettings(context) }
                     val dark by settings.darkTheme.collectAsStateWithLifecycle(initialValue = true)
+                    val blur by blurAvailable
                     YourFeedTheme(darkTheme = dark) {
-                        Surface(Modifier.fillMaxSize(), color = MaterialTheme.colorScheme.surface) {
-                            FeedScreen(contentPadding = WindowInsets.systemBars.asPaddingValues())
+                        // Frosted glass: a light tint over the blurred home screen. Without blur
+                        // the tint gets stronger so the text stays readable.
+                        val tint = MaterialTheme.colorScheme.surface.copy(alpha = if (blur) 0.38f else 0.86f)
+                        CompositionLocalProvider(LocalGlass provides true) {
+                            Surface(Modifier.fillMaxSize(), color = tint) {
+                                FeedScreen(contentPadding = WindowInsets.systemBars.asPaddingValues())
+                            }
                         }
                     }
                 }
@@ -100,6 +117,7 @@ class OverlayWindow(
             return
         }
         owner.onStart()
+        windowManager.addCrossWindowBlurEnabledListener(context.mainExecutor, blurListener)
         try {
             // Bit 0 tells the launcher the feed is enabled and can be swiped to.
             callback?.overlayStatusChanged(1)
@@ -113,6 +131,7 @@ class OverlayWindow(
         animator = null
         owner.onDestroy()
         if (attached) {
+            windowManager.removeCrossWindowBlurEnabledListener(blurListener)
             try {
                 windowManager.removeViewImmediate(root)
             } catch (e: RuntimeException) {
@@ -184,7 +203,7 @@ class OverlayWindow(
         progress = value.coerceIn(0f, 1f)
         root.translationX = -(1f - progress) * screenWidth
         root.visibility = if (progress > 0f) View.VISIBLE else View.INVISIBLE
-        setInteractive(progress > 0f)
+        updateWindow()
         if (progress >= 1f) owner.onResume() else owner.onPause()
         if (notifyLauncher) {
             try {
@@ -195,19 +214,26 @@ class OverlayWindow(
         }
     }
 
-    /** A closed feed must not take touches or focus away from the home screen. */
-    private fun setInteractive(open: Boolean) {
-        val flags = if (open) OPEN_FLAGS else CLOSED_FLAGS
-        if (params.flags != flags) {
-            params.flags = flags
-            windowManager.updateViewLayout(root, params)
-        }
+    /**
+     * Window flags follow the progress: a closed feed must not take touches or focus away from
+     * the home screen, and the blur behind the feed grows as it slides in.
+     */
+    private fun updateWindow() {
+        if (!attached) return
+        val radius = if (blurAvailable.value) (progress * MAX_BLUR).toInt() else 0
+        var flags = if (progress > 0f) OPEN_FLAGS else CLOSED_FLAGS
+        if (radius > 0) flags = flags or WindowManager.LayoutParams.FLAG_BLUR_BEHIND
+        if (params.flags == flags && params.blurBehindRadius == radius) return
+        params.flags = flags
+        params.blurBehindRadius = radius
+        windowManager.updateViewLayout(root, params)
     }
 
     private companion object {
         const val TAG = "YourFeedOverlay"
         const val OPEN_THRESHOLD = 0.3f
         const val FLING_VELOCITY = 1000f
+        const val MAX_BLUR = 90
 
         const val OPEN_FLAGS = WindowManager.LayoutParams.FLAG_LAYOUT_IN_SCREEN or
             WindowManager.LayoutParams.FLAG_HARDWARE_ACCELERATED or

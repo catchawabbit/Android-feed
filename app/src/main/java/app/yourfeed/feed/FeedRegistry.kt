@@ -16,6 +16,7 @@ import androidx.compose.material.icons.rounded.Phone
 import androidx.compose.material.icons.rounded.Place
 import androidx.compose.material.icons.rounded.PlayArrow
 import androidx.compose.material.icons.rounded.ShoppingCart
+import androidx.compose.material.icons.rounded.Search
 import androidx.compose.material.icons.rounded.Star
 import androidx.compose.material.icons.rounded.ThumbUp
 import androidx.compose.ui.graphics.vector.ImageVector
@@ -36,8 +37,10 @@ data class FeedBlock(
 
 object FeedRegistry {
     const val AT_A_GLANCE = "glance"
+    const val SEARCH = "search"
 
     val all: List<FeedBlock> = listOf(
+        FeedBlock(SEARCH, "Search", Icons.Rounded.Search, 0, "Google search and voice search"),
         FeedBlock(AT_A_GLANCE, "At a glance", Icons.Rounded.DateRange, 1, "Date, weather and next event"),
         FeedBlock("travel", "Travel", Icons.Rounded.Place, 3, "Flights and hotels from Gmail and Outlook"),
         FeedBlock("weather", "Weather", Icons.Rounded.Star, 1, "Open-Meteo"),

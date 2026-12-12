@@ -10,10 +10,25 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.compositionLocalOf
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Shape
 import androidx.compose.ui.unit.dp
+
+/**
+ * True when the feed is drawn over the blurred home screen (frosted glass).
+ * Tiles then become translucent so the blur shows through.
+ */
+val LocalGlass = compositionLocalOf { false }
+
+/** Tile fill: solid in the app, translucent over the frosted launcher background. */
+@Composable
+fun tileColor() = if (LocalGlass.current) {
+    MaterialTheme.colorScheme.surfaceContainerHighest.copy(alpha = 0.42f)
+} else {
+    MaterialTheme.colorScheme.surfaceContainer
+}
 
 private val Outer = 24.dp
 private val Inner = 6.dp
@@ -40,7 +55,7 @@ fun TileGroup(
         repeat(count) { index ->
             Surface(
                 shape = tileShape(index, count),
-                color = MaterialTheme.colorScheme.surfaceContainer,
+                color = tileColor(),
                 modifier = Modifier.fillMaxWidth(),
             ) { tile(index) }
         }
