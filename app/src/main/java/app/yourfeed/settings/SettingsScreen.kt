@@ -19,6 +19,8 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.rememberLazyListState
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.KeyboardActions
 import androidx.compose.foundation.text.KeyboardOptions
@@ -77,7 +79,7 @@ import kotlinx.coroutines.launch
 
 /** The app's own screen: what the feed may read, the feed's layout, news topics and look. */
 @Composable
-fun SettingsScreen(contentPadding: PaddingValues, onAddWidget: () -> Unit) {
+fun SettingsScreen(contentPadding: PaddingValues, onAddWidget: () -> Unit, editFeedRequest: Int = 0) {
     val context = LocalContext.current
     val settings = remember { FeedSettings(context) }
     val scope = rememberCoroutineScope()
@@ -94,8 +96,15 @@ fun SettingsScreen(contentPadding: PaddingValues, onAddWidget: () -> Unit) {
     val dark by settings.darkTheme.collectAsStateWithLifecycle(initialValue = true)
     val widgetSizes by settings.widgetSizes.collectAsStateWithLifecycle(initialValue = emptyMap())
 
+    val listState = rememberLazyListState()
+    // Opened from the feed's Edit feed button: start at the Edit feed section.
+    LaunchedEffect(editFeedRequest) {
+        if (editFeedRequest > 0) listState.scrollToItem(EDIT_FEED_INDEX)
+    }
+
     LazyColumn(
         Modifier.fillMaxSize(),
+        state = listState,
         contentPadding = PaddingValues(
             start = 12.dp,
             end = 12.dp,
@@ -125,6 +134,13 @@ fun SettingsScreen(contentPadding: PaddingValues, onAddWidget: () -> Unit) {
                 modifier = Modifier.padding(start = 20.dp, end = 20.dp, bottom = 8.dp),
             )
         }
+        item(key = "add-widget") {
+            FilledTonalButton(onClick = onAddWidget, modifier = Modifier.padding(start = 8.dp, top = 12.dp)) {
+                Icon(Icons.Rounded.Widgets, contentDescription = null, modifier = Modifier.size(18.dp))
+                Text("Add widget", modifier = Modifier.padding(start = 8.dp))
+            }
+        }
+
         item(key = "edit") {
             TileGroup(order.size) { i ->
                 val id = order[i]
@@ -179,13 +195,6 @@ fun SettingsScreen(contentPadding: PaddingValues, onAddWidget: () -> Unit) {
             }
         }
 
-        item(key = "add-widget") {
-            FilledTonalButton(onClick = onAddWidget, modifier = Modifier.padding(start = 8.dp, top = 12.dp)) {
-                Icon(Icons.Rounded.Widgets, contentDescription = null, modifier = Modifier.size(18.dp))
-                Text("Add widget", modifier = Modifier.padding(start = 8.dp))
-            }
-        }
-
         item(key = "topics") {
             NewsTopics(topics) { updated -> scope.launch { settings.setNewsTopics(updated) } }
         }
@@ -206,6 +215,9 @@ fun SettingsScreen(contentPadding: PaddingValues, onAddWidget: () -> Unit) {
         item(key = "launcher") { LauncherCard() }
     }
 }
+
+/** Position of the Edit feed header: after the title and the Access group. */
+private const val EDIT_FEED_INDEX = 2
 
 private fun List<String>.move(from: Int, to: Int): List<String> {
     if (to !in indices) return this

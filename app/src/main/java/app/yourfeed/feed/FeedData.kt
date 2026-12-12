@@ -105,7 +105,7 @@ object FeedData {
                 guard("news") {
                     val topics = FeedSettings(app).newsTopics.first()
                     val items = NewsSource.load(topics)
-                    if (items.isNotEmpty()) _news.value = items
+                    if (items.isNotEmpty()) _news.value = items else lastNetwork = 0L
                 }
                 _loadingNetwork.value = false
             }

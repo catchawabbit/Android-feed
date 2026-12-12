@@ -14,7 +14,12 @@ import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.LazyListScope
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.rounded.Edit
+import androidx.compose.material.icons.rounded.Widgets
+import androidx.compose.material3.FilledTonalButton
 import androidx.compose.material3.Icon
+import app.yourfeed.MainActivity
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -81,13 +86,19 @@ fun FeedScreen(
             }
         }
         item(key = "footer") {
-            Text(
-                "Your Feed · stage 1",
-                style = MaterialTheme.typography.bodySmall,
-                color = MaterialTheme.colorScheme.onSurfaceVariant,
-                textAlign = TextAlign.Center,
-                modifier = Modifier.fillMaxWidth().padding(top = 28.dp),
-            )
+            Row(
+                Modifier.fillMaxWidth().padding(top = 28.dp),
+                horizontalArrangement = Arrangement.spacedBy(12.dp, Alignment.CenterHorizontally),
+            ) {
+                FilledTonalButton(onClick = { MainActivity.open(context, MainActivity.SHOW_WIDGET_PICKER) }) {
+                    Icon(Icons.Rounded.Widgets, contentDescription = null, modifier = Modifier.size(18.dp))
+                    Text("Add widget", modifier = Modifier.padding(start = 8.dp))
+                }
+                FilledTonalButton(onClick = { MainActivity.open(context, MainActivity.SHOW_EDIT_FEED) }) {
+                    Icon(Icons.Rounded.Edit, contentDescription = null, modifier = Modifier.size(18.dp))
+                    Text("Edit feed", modifier = Modifier.padding(start = 8.dp))
+                }
+            }
         }
     }
 }

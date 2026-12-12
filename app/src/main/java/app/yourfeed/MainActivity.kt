@@ -16,6 +16,7 @@ import androidx.compose.foundation.layout.systemBars
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
@@ -36,6 +37,8 @@ import kotlinx.coroutines.launch
 class MainActivity : ComponentActivity() {
 
     private var picking by mutableStateOf(false)
+    /** Counts requests to jump to Edit feed, so each tap on the feed's button scrolls again. */
+    private var editFeedRequests by mutableIntStateOf(0)
 
     /** The widget being added while Android asks for permission or the widget's setup screen is open. */
     private var pendingWidget: Pair<Int, AppWidgetProviderInfo>? = null
@@ -43,6 +46,7 @@ class MainActivity : ComponentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         enableEdgeToEdge()
+        handle(intent)
         setContent {
             val settings = remember { FeedSettings(this) }
             val dark by settings.darkTheme.collectAsStateWithLifecycle(initialValue = true)
@@ -52,11 +56,28 @@ class MainActivity : ComponentActivity() {
                     if (picking) {
                         WidgetPicker(padding, onPick = ::addWidget, onBack = { picking = false })
                     } else {
-                        SettingsScreen(padding, onAddWidget = { picking = true })
+                        SettingsScreen(padding, onAddWidget = { picking = true }, editFeedRequest = editFeedRequests)
                     }
                 }
             }
         }
+    }
+
+    override fun onNewIntent(intent: Intent) {
+        super.onNewIntent(intent)
+        handle(intent)
+    }
+
+    /** The feed's buttons open this screen straight on the widget picker or on Edit feed. */
+    private fun handle(intent: Intent?) {
+        when (intent?.getStringExtra(EXTRA_SHOW)) {
+            SHOW_WIDGET_PICKER -> picking = true
+            SHOW_EDIT_FEED -> {
+                picking = false
+                editFeedRequests++
+            }
+        }
+        intent?.removeExtra(EXTRA_SHOW)
     }
 
     // --- Adding a widget: allocate an id, get permission to bind it, run its setup, then save. ---
@@ -119,9 +140,22 @@ class MainActivity : ComponentActivity() {
         }
     }
 
-    private companion object {
-        const val TAG = "YourFeed"
-        const val REQUEST_BIND = 41
-        const val REQUEST_CONFIGURE = 42
+    companion object {
+        private const val EXTRA_SHOW = "show"
+        const val SHOW_WIDGET_PICKER = "widgets"
+        const val SHOW_EDIT_FEED = "edit"
+
+        fun open(context: android.content.Context, show: String) {
+            app.yourfeed.data.Apps.start(
+                context,
+                Intent(context, MainActivity::class.java)
+                    .putExtra(EXTRA_SHOW, show)
+                    .addFlags(Intent.FLAG_ACTIVITY_CLEAR_TOP or Intent.FLAG_ACTIVITY_SINGLE_TOP),
+            )
+        }
+
+        private const val TAG = "YourFeed"
+        private const val REQUEST_BIND = 41
+        private const val REQUEST_CONFIGURE = 42
     }
 }
