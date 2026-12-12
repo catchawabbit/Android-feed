@@ -19,8 +19,12 @@ object Access {
     fun photos(context: Context) = has(context, Manifest.permission.READ_MEDIA_IMAGES)
     fun bluetooth(context: Context) = has(context, Manifest.permission.BLUETOOTH_CONNECT)
 
+    /** True in the full version, which can ask for notification access at all. */
+    val notificationsAvailable: Boolean get() = app.yourfeed.BuildConfig.NOTIFICATION_ACCESS
+
     /** Needed for messages from chat apps and for the media controls. */
     fun notifications(context: Context): Boolean {
+        if (!notificationsAvailable) return false
         val enabled = Settings.Secure.getString(context.contentResolver, "enabled_notification_listeners") ?: return false
         val mine = ComponentName(context, FeedNotificationListener::class.java)
         return enabled.split(':').mapNotNull { ComponentName.unflattenFromString(it) }.any { it == mine }

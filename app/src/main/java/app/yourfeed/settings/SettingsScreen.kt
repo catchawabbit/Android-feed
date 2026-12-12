@@ -215,8 +215,12 @@ private fun AccessGroup(tick: Int) {
             AccessItem(Icons.Rounded.Event, "Calendar", "Up next and At a glance", Access.calendar(context)) {
                 ask(Manifest.permission.READ_CALENDAR)
             },
-            AccessItem(Icons.Rounded.Notifications, "Notification access", "Chat messages and music controls", Access.notifications(context)) {
-                openNotificationAccess(context)
+            if (Access.notificationsAvailable) {
+                AccessItem(Icons.Rounded.Notifications, "Notification access", "Chat messages and music controls", Access.notifications(context)) {
+                    openNotificationAccess(context)
+                }
+            } else {
+                null
             },
             AccessItem(Icons.Rounded.Call, "Call history", "Recent and missed calls", Access.callLog(context)) {
                 ask(Manifest.permission.READ_CALL_LOG)
@@ -230,7 +234,7 @@ private fun AccessGroup(tick: Int) {
             AccessItem(Icons.Rounded.HourglassEmpty, "Usage access", "Screen time", Access.usage(context)) {
                 Apps.start(context, Intent(Settings.ACTION_USAGE_ACCESS_SETTINGS, Uri.parse("package:${context.packageName}")))
             },
-        )
+        ).filterNotNull()
     }
 
     SectionHeader("Access")
@@ -253,7 +257,15 @@ private fun AccessGroup(tick: Int) {
             }
         }
     }
-    if (!Access.notifications(context)) {
+    if (!Access.notificationsAvailable) {
+        Text(
+            "Chat messages and music controls are in Your Feed Full. Google blocks apps with notification " +
+                "access when they're installed from a browser, so that version is installed differently.",
+            style = MaterialTheme.typography.bodySmall,
+            color = MaterialTheme.colorScheme.onSurfaceVariant,
+            modifier = Modifier.padding(start = 20.dp, end = 20.dp, top = 8.dp),
+        )
+    } else if (!Access.notifications(context)) {
         Text(
             "If Android shows notification access as greyed out (\"restricted setting\"), open App info, " +
                 "tap ⋮ at the top right, choose Allow restricted settings, then try again.",

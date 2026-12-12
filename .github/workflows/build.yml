@@ -27,8 +27,10 @@ jobs:
           chmod +x gradlew
           ./gradlew assembleDebug --stacktrace
 
-      - name: Name the app file
-        run: cp app/build/outputs/apk/debug/app-debug.apk "YourFeed-${{ github.run_number }}.apk"
+      - name: Name the app files
+        run: |
+          cp app/build/outputs/apk/standard/debug/app-standard-debug.apk "YourFeed-${{ github.run_number }}.apk"
+          cp app/build/outputs/apk/full/debug/app-full-debug.apk "YourFeed-Full-${{ github.run_number }}.apk"
 
       - name: Publish release
         uses: softprops/action-gh-release@v2
@@ -38,6 +40,9 @@ jobs:
           target_commitish: ${{ github.sha }}
           body: |
             Built from ${{ github.ref_name }} at ${{ github.sha }}.
-            On your phone: tap the .apk below, then Install.
-          files: YourFeed-${{ github.run_number }}.apk
+            YourFeed: install from the phone. YourFeed-Full adds chat messages and music
+            controls; Google blocks it from the browser, so install it with Obtainium or adb.
+          files: |
+            YourFeed-${{ github.run_number }}.apk
+            YourFeed-Full-${{ github.run_number }}.apk
           make_latest: "true"

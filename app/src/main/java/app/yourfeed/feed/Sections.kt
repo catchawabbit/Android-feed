@@ -287,14 +287,15 @@ fun MediaBlock() {
         TileGroup(1) {
             val p = playing
             when {
-                !hasAccess -> SetupTile(Icons.Rounded.MusicNote, "Allow notification access", "Shows and controls what's playing")
+                !hasAccess && Access.notificationsAvailable ->
+                    SetupTile(Icons.Rounded.MusicNote, "Allow notification access", "Shows and controls what's playing")
                 p == null -> Row(
                     Modifier.clickable { Apps.open(context, Pkg.YT_MUSIC) }.padding(horizontal = 20.dp, vertical = 16.dp),
                     verticalAlignment = Alignment.CenterVertically,
                     horizontalArrangement = Arrangement.spacedBy(12.dp),
                 ) {
                     Icon(Icons.Rounded.MusicNote, contentDescription = null, tint = MaterialTheme.colorScheme.primary)
-                    Text("Nothing playing · Open YouTube Music", style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                    Text(if (hasAccess) "Nothing playing · Open YouTube Music" else "Open YouTube Music", style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
                 }
                 else -> Player(p)
             }
@@ -417,14 +418,17 @@ fun MessagesBlock() {
         }
         val shownMessages = messages.take(4)
         val shownCalls = calls.take(2)
-        val count = (if (hasNotifications) shownMessages.size else 1) + shownCalls.size
+        // The standard version has no notification access, so it shows calls only and asks for nothing.
+        val setupRows = if (!hasNotifications && Access.notificationsAvailable) 1 else 0
+        val messageRows = if (hasNotifications) shownMessages.size else setupRows
+        val count = messageRows + shownCalls.size
         if (count == 0) {
             TileGroup(1) { QuietTile("You're all caught up") }
             return@Column
         }
         TileGroup(count) { i ->
             when {
-                !hasNotifications && i == 0 ->
+                setupRows == 1 && i == 0 ->
                     SetupTile(Icons.Rounded.Chat, "Allow notification access", "Shows unread WhatsApp, Telegram, Signal and SMS")
                 hasNotifications && i < shownMessages.size -> {
                     val m = shownMessages[i]
@@ -459,7 +463,7 @@ fun MessagesBlock() {
                     }
                 }
                 else -> {
-                    val c = shownCalls[i - (if (hasNotifications) shownMessages.size else 1)]
+                    val c = shownCalls[i - messageRows]
                     Row(
                         Modifier.clickable { Apps.open(context, Pkg.DIALER) }.padding(horizontal = 16.dp, vertical = 12.dp),
                         verticalAlignment = Alignment.CenterVertically,

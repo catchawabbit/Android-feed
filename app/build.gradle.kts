@@ -26,6 +26,22 @@ android {
         }
     }
 
+    // Two versions of the same app. Google Play Protect blocks apps installed from a browser
+    // that use notification access, so "standard" leaves it out and installs from the phone;
+    // "full" adds chat messages and music controls and is installed another way (see README).
+    flavorDimensions += "access"
+    productFlavors {
+        create("standard") {
+            dimension = "access"
+            buildConfigField("boolean", "NOTIFICATION_ACCESS", "false")
+        }
+        create("full") {
+            dimension = "access"
+            versionNameSuffix = "-full"
+            buildConfigField("boolean", "NOTIFICATION_ACCESS", "true")
+        }
+    }
+
     buildTypes {
         debug {
             signingConfig = signingConfigs.getByName("debug")
@@ -46,6 +62,7 @@ android {
     buildFeatures {
         compose = true
         aidl = true
+        buildConfig = true
     }
 }
 
