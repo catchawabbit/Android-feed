@@ -83,6 +83,10 @@ object Widgets {
         ) = super.startIntentSender(intent, fillInIntent, flagsMask, flagsValues, extraFlags, allow(options))
     }
 
+    fun delete(context: Context, widgetId: Int) {
+        runCatching { host(context).deleteAppWidgetId(widgetId) }
+    }
+
     private var listeners = 0
 
     /** Widgets only update while their host listens; the feed listens while its window exists. */
