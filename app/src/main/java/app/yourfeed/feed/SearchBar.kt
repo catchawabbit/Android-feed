@@ -2,7 +2,6 @@ package app.yourfeed.feed
 
 import android.content.Context
 import android.content.Intent
-import android.net.Uri
 import android.speech.RecognizerIntent
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
@@ -32,8 +31,8 @@ import app.yourfeed.data.Pkg
 import app.yourfeed.ui.tileColor
 
 /**
- * Pill-shaped search bar, as on the Pixel home screen. Tapping it opens Google search;
- * the microphone opens voice search.
+ * Pill-shaped search bar, as on the Pixel home screen. Tapping it searches apps, settings and
+ * the web; the microphone opens Google voice search.
  */
 @Composable
 fun SearchBar() {
@@ -69,15 +68,9 @@ fun SearchBar() {
     }
 }
 
+/** Our own search: apps, Settings pages and the web, as on the Pixel home screen. */
 private fun openSearch(context: Context) {
-    launchFirst(
-        context,
-        // The Google app's own search screen, as the Pixel home screen opens it.
-        Intent("android.search.action.GLOBAL_SEARCH").setPackage(Pkg.GOOGLE),
-        Intent(Intent.ACTION_WEB_SEARCH).setPackage(Pkg.GOOGLE),
-        Intent("android.search.action.GLOBAL_SEARCH"),
-        Intent(Intent.ACTION_VIEW, Uri.parse("https://www.google.com")),
-    )
+    Apps.start(context, Intent(context, app.yourfeed.search.SearchActivity::class.java))
 }
 
 private fun openVoiceSearch(context: Context) {

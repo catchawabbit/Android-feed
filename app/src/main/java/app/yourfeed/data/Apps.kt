@@ -32,10 +32,6 @@ object Pkg {
 object Apps {
     private const val TAG = "YourFeedApps"
 
-    /** Set by the feed window: told after every app the feed opens, so the feed can get out of the way. */
-    @Volatile
-    var onLaunched: (() -> Unit)? = null
-
     fun isInstalled(context: Context, pkg: String): Boolean = try {
         context.packageManager.getApplicationInfo(pkg, 0)
         true
@@ -58,38 +54,50 @@ object Apps {
 
     fun openUri(context: Context, uri: String): Boolean = start(context, Intent(Intent.ACTION_VIEW, Uri.parse(uri)))
 
-    fun start(context: Context, intent: Intent): Boolean = try {
-        // The feed runs outside an activity, so every launch needs a new task.
-        context.startActivity(intent.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
-        onLaunched?.invoke()
-        true
-    } catch (e: ActivityNotFoundException) {
-        Log.w(TAG, "Nothing handles $intent")
-        false
-    } catch (e: SecurityException) {
-        Log.w(TAG, "Not allowed to start $intent", e)
-        false
+    /**
+     * Opens [intent]. From the feed, which is not an activity, the launch goes through
+     * [app.yourfeed.LaunchActivity]: Android only lets an app open others from an activity of its
+     * own on screen, the way Smartspacer opens apps from its launcher feed. Returns false when
+     * nothing on the phone handles the intent.
+     */
+    fun start(context: Context, intent: Intent): Boolean {
+        intent.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+        if (context is android.app.Activity) {
+            return try {
+                context.startActivity(intent)
+                true
+            } catch (e: ActivityNotFoundException) {
+                Log.w(TAG, "Nothing handles $intent")
+                false
+            } catch (e: SecurityException) {
+                Log.w(TAG, "Not allowed to start $intent", e)
+                false
+            }
+        }
+        if (intent.resolveActivity(context.packageManager) == null) {
+            Log.w(TAG, "Nothing handles $intent")
+            return false
+        }
+        return relay(context) { putExtra(app.yourfeed.LaunchActivity.EXTRA_INTENT, intent) }
     }
 
-    /** Fires a notification's tap action, which opens the exact chat or item. */
+    /** Fires a notification's or widget's tap action, which opens the exact chat or item. */
     fun send(pendingIntent: PendingIntent?, fallbackContext: Context, fallbackPkg: String) {
-        try {
-            if (pendingIntent != null) {
-                // Since Android 14 the sender must say it lends its right to open apps to the intent.
-                val options = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
-                    ActivityOptions.makeBasic()
-                        .setPendingIntentBackgroundActivityStartMode(ActivityOptions.MODE_BACKGROUND_ACTIVITY_START_ALLOWED)
-                        .toBundle()
-                } else {
-                    null
-                }
-                pendingIntent.send(fallbackContext, 0, null, null, null, null, options)
-                onLaunched?.invoke()
-                return
-            }
-        } catch (e: PendingIntent.CanceledException) {
-            Log.w(TAG, "Notification action was cancelled", e)
+        if (pendingIntent == null || !relay(fallbackContext) { putExtra(app.yourfeed.LaunchActivity.EXTRA_PENDING_INTENT, pendingIntent) }) {
+            open(fallbackContext, fallbackPkg)
         }
-        open(fallbackContext, fallbackPkg)
+    }
+
+    private fun relay(context: Context, fill: Intent.() -> Unit): Boolean = try {
+        context.startActivity(
+            Intent(context, app.yourfeed.LaunchActivity::class.java).apply(fill).addFlags(
+                Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TASK or
+                    Intent.FLAG_ACTIVITY_EXCLUDE_FROM_RECENTS or Intent.FLAG_ACTIVITY_NO_ANIMATION,
+            ),
+        )
+        true
+    } catch (e: RuntimeException) {
+        Log.w(TAG, "Could not open the launch relay", e)
+        false
     }
 }

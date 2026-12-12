@@ -34,6 +34,24 @@
         android:supportsRtl="true"
         android:theme="@style/Theme.YourFeed">
 
+        <!-- Invisible relay for everything opened from the feed; see LaunchActivity. -->
+        <activity
+            android:name=".LaunchActivity"
+            android:exported="false"
+            android:excludeFromRecents="true"
+            android:noHistory="true"
+            android:taskAffinity=""
+            android:theme="@style/Theme.YourFeed.Relay" />
+
+        <!-- Search from the feed: its own task, so closing it returns to the feed. -->
+        <activity
+            android:name=".search.SearchActivity"
+            android:exported="false"
+            android:excludeFromRecents="true"
+            android:taskAffinity=""
+            android:windowSoftInputMode="stateVisible|adjustResize"
+            android:theme="@style/Theme.YourFeed.Search" />
+
         <activity
             android:name=".MainActivity"
             android:exported="true">
