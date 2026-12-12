@@ -62,44 +62,26 @@ fun FeedScreen(
         items(blocks, key = { it.id }) { block ->
             when (block.id) {
                 FeedRegistry.SEARCH -> SearchBar()
-                FeedRegistry.AT_A_GLANCE -> AtAGlance()
+                FeedRegistry.AT_A_GLANCE -> AtAGlanceBlock()
+                "weather" -> WeatherBlock()
+                "media" -> MediaBlock()
+                "next" -> UpNextBlock()
+                "messages" -> MessagesBlock()
+                "screen" -> ScreenTimeBlock()
+                "photo" -> MemoriesBlock()
+                "news" -> NewsBlock()
                 else -> PlaceholderBlock(block)
             }
         }
         item(key = "footer") {
             Text(
-                "Stage 0 · sections show placeholders until their stage is built",
+                "Your Feed · stage 1",
                 style = MaterialTheme.typography.bodySmall,
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
                 textAlign = TextAlign.Center,
                 modifier = Modifier.fillMaxWidth().padding(top = 28.dp),
             )
         }
-    }
-}
-
-@Composable
-private fun AtAGlance() {
-    val now = remember { LocalDateTime.now() }
-    val greeting = when (now.hour) {
-        in 5..11 -> "Good morning"
-        in 12..17 -> "Good afternoon"
-        else -> "Good evening"
-    }
-    Column(
-        Modifier.padding(start = 8.dp, end = 8.dp, top = 24.dp, bottom = 4.dp),
-        verticalArrangement = Arrangement.spacedBy(6.dp),
-    ) {
-        Text(
-            now.format(DateTimeFormatter.ofPattern("EEE, MMM d")),
-            style = MaterialTheme.typography.displaySmall.copy(fontWeight = FontWeight.Normal),
-            color = MaterialTheme.colorScheme.onSurface,
-        )
-        Text(
-            greeting,
-            style = MaterialTheme.typography.bodyLarge,
-            color = MaterialTheme.colorScheme.onSurfaceVariant,
-        )
     }
 }
 
@@ -133,7 +115,7 @@ private fun PlaceholderBlock(block: FeedBlock) {
                         color = MaterialTheme.colorScheme.onSurface,
                     )
                     Text(
-                        "Arrives in stage ${block.stage}",
+                        if (block.stage <= 1) "Coming in the next build" else "Arrives in stage ${block.stage}",
                         style = MaterialTheme.typography.bodyMedium,
                         color = MaterialTheme.colorScheme.onSurfaceVariant,
                     )

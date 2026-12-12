@@ -1,6 +1,7 @@
 package app.yourfeed.feed
 
 import android.content.Context
+import app.yourfeed.data.NewsSource
 import androidx.datastore.core.DataStore
 import androidx.datastore.preferences.core.Preferences
 import androidx.datastore.preferences.core.booleanPreferencesKey
@@ -25,6 +26,15 @@ class FeedSettings(context: Context) {
 
     val darkTheme: Flow<Boolean> = store.data.map { prefs -> prefs[DARK] ?: true }
 
+    /** News topics, in the user's order. Starts from their Google interests. */
+    val newsTopics: Flow<List<String>> = store.data.map { prefs ->
+        prefs[TOPICS]?.split('\n')?.filter { it.isNotBlank() } ?: NewsSource.defaultTopics
+    }
+
+    suspend fun setNewsTopics(topics: List<String>) {
+        store.edit { it[TOPICS] = topics.joinToString("\n") }
+    }
+
     suspend fun setOrder(ids: List<String>) {
         store.edit { it[ORDER] = ids.joinToString(",") }
     }
@@ -44,6 +54,7 @@ class FeedSettings(context: Context) {
         private val ORDER = stringPreferencesKey("order")
         private val HIDDEN = stringSetPreferencesKey("hidden")
         private val DARK = booleanPreferencesKey("dark")
+        private val TOPICS = stringPreferencesKey("news_topics")
 
         /** Keeps the saved order, drops unknown ids and appends blocks added in newer versions. */
         fun merge(saved: List<String>): List<String> {

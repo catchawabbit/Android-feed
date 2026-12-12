@@ -1,5 +1,26 @@
 <?xml version="1.0" encoding="utf-8"?>
-<manifest xmlns:android="http://schemas.android.com/apk/res/android">
+<manifest xmlns:android="http://schemas.android.com/apk/res/android"
+    xmlns:tools="http://schemas.android.com/tools">
+
+    <!-- Weather and news -->
+    <uses-permission android:name="android.permission.INTERNET" />
+    <uses-permission android:name="android.permission.ACCESS_COARSE_LOCATION" />
+    <!-- Up next -->
+    <uses-permission android:name="android.permission.READ_CALENDAR" />
+    <!-- Recent and missed calls -->
+    <uses-permission android:name="android.permission.READ_CALL_LOG" />
+    <!-- On this day -->
+    <uses-permission android:name="android.permission.READ_MEDIA_IMAGES" />
+    <!-- Earbud and watch battery in the status chips -->
+    <uses-permission android:name="android.permission.BLUETOOTH_CONNECT" />
+    <!-- Screen time -->
+    <uses-permission
+        android:name="android.permission.PACKAGE_USAGE_STATS"
+        tools:ignore="ProtectedPermissions" />
+    <!-- App icons and names for every section, and opening those apps. Personal app, not for Play. -->
+    <uses-permission
+        android:name="android.permission.QUERY_ALL_PACKAGES"
+        tools:ignore="QueryAllPackagesPermission" />
 
     <application
         android:allowBackup="false"
@@ -28,6 +49,17 @@
             <intent-filter>
                 <action android:name="com.android.launcher3.WINDOW_OVERLAY" />
                 <data android:scheme="app" />
+            </intent-filter>
+        </service>
+
+        <!-- Messages from WhatsApp, Telegram, Signal and Messages, and the media player controls. -->
+        <service
+            android:name=".data.FeedNotificationListener"
+            android:exported="true"
+            android:label="@string/app_name"
+            android:permission="android.permission.BIND_NOTIFICATION_LISTENER_SERVICE">
+            <intent-filter>
+                <action android:name="android.service.notification.NotificationListenerService" />
             </intent-filter>
         </service>
     </application>

@@ -23,6 +23,8 @@ class OverlayLifecycleOwner : LifecycleOwner, ViewModelStoreOwner, SavedStateReg
     override val viewModelStore: ViewModelStore = ViewModelStore()
     override val savedStateRegistry: SavedStateRegistry get() = savedState.savedStateRegistry
 
+    val isResumed: Boolean get() = registry.currentState == Lifecycle.State.RESUMED
+
     fun onCreate() {
         if (registry.currentState != Lifecycle.State.INITIALIZED) return
         savedState.performRestore(null)

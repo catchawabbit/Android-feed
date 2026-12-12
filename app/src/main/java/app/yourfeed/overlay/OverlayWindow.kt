@@ -28,6 +28,7 @@ import androidx.lifecycle.setViewTreeLifecycleOwner
 import androidx.lifecycle.setViewTreeViewModelStoreOwner
 import androidx.savedstate.setViewTreeSavedStateRegistryOwner
 import app.yourfeed.R
+import app.yourfeed.feed.FeedData
 import app.yourfeed.feed.FeedScreen
 import app.yourfeed.feed.FeedSettings
 import app.yourfeed.ui.LocalGlass
@@ -117,6 +118,7 @@ class OverlayWindow(
             return
         }
         owner.onStart()
+        FeedData.refresh(context)
         windowManager.addCrossWindowBlurEnabledListener(context.mainExecutor, blurListener)
         try {
             // Bit 0 tells the launcher the feed is enabled and can be swiped to.
@@ -204,7 +206,10 @@ class OverlayWindow(
         root.translationX = -(1f - progress) * screenWidth
         root.visibility = if (progress > 0f) View.VISIBLE else View.INVISIBLE
         updateWindow()
+        val wasOpen = owner.isResumed
         if (progress >= 1f) owner.onResume() else owner.onPause()
+        // Fresh data every time the feed is opened.
+        if (progress >= 1f && !wasOpen) FeedData.refresh(context)
         if (notifyLauncher) {
             try {
                 callback?.overlayScrollChanged(progress)
