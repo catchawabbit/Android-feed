@@ -65,4 +65,18 @@ object FeedRegistry {
     private val byId = all.associateBy { it.id }
 
     fun find(id: String): FeedBlock? = byId[id]
+
+    /** Sections that are built. The rest stay out of the feed until their stage arrives. */
+    private val built = setOf(SEARCH, AT_A_GLANCE, "weather", "media", "next", "messages", "screen", "photo", "news")
+
+    /** Why a section can't be shown yet, or null if it can. */
+    fun unavailableReason(id: String): String? {
+        val block = find(id) ?: return "Unknown"
+        return when {
+            id !in built -> if (block.stage <= 1) "Coming in the next build" else "Coming in stage ${block.stage}"
+            // Media controls need notification access, which only the full version has.
+            id == "media" && !app.yourfeed.data.Access.notificationsAvailable -> "Needs Your Feed Full"
+            else -> null
+        }
+    }
 }

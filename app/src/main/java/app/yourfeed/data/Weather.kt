@@ -29,6 +29,7 @@ data class Weather(
     val isDay: Boolean,
     val high: Int,
     val low: Int,
+    /** Highest chance of rain in the remaining hours of today. */
     val rainChance: Int,
     val hours: List<WeatherHour>,
     val days: List<WeatherDay>,
@@ -59,7 +60,7 @@ object WeatherSource {
         val loc = currentLocation(context) ?: return@withContext null
         val url = "https://api.open-meteo.com/v1/forecast?latitude=${loc.first}&longitude=${loc.second}" +
             "&current=temperature_2m,apparent_temperature,weather_code,is_day" +
-            "&hourly=temperature_2m,weather_code,is_day" +
+            "&hourly=temperature_2m,weather_code,is_day,precipitation_probability" +
             "&daily=weather_code,temperature_2m_max,temperature_2m_min,precipitation_probability_max" +
             "&forecast_days=6&timezone=auto"
         val json = JSONObject(Http.get(url))
@@ -82,6 +83,12 @@ object WeatherSource {
                     isDay = hourly.getJSONArray("is_day").getInt(i) == 1,
                 )
             }
+        // Chance of rain for what's left of today, not the whole day.
+        val restOfToday = (0 until times.length())
+            .map { LocalDateTime.parse(times.getString(it)) to it }
+            .filter { !it.first.isBefore(now) && it.first.toLocalDate() == now.toLocalDate() }
+            .maxOfOrNull { hourly.getJSONArray("precipitation_probability").optInt(it.second, 0) } ?: 0
+
         val dates = daily.getJSONArray("time")
         val days = (0 until dates.length()).map { i ->
             val date = LocalDate.parse(dates.getString(i))
@@ -101,7 +108,7 @@ object WeatherSource {
             isDay = current.getInt("is_day") == 1,
             high = days.firstOrNull()?.high ?: 0,
             low = days.firstOrNull()?.low ?: 0,
-            rainChance = days.firstOrNull()?.rainChance ?: 0,
+            rainChance = restOfToday,
             hours = hours,
             days = days.drop(1),
         )

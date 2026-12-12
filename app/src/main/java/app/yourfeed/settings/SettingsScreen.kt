@@ -123,17 +123,22 @@ fun SettingsScreen(contentPadding: PaddingValues) {
             TileGroup(order.size) { i ->
                 val id = order[i]
                 val block = FeedRegistry.find(id) ?: return@TileGroup
+                val unavailable = FeedRegistry.unavailableReason(id)
                 Row(
                     Modifier.padding(start = 16.dp, end = 8.dp, top = 4.dp, bottom = 4.dp),
                     verticalAlignment = Alignment.CenterVertically,
                 ) {
                     Icon(block.icon, contentDescription = null, tint = MaterialTheme.colorScheme.primary, modifier = Modifier.size(22.dp))
-                    Text(
-                        block.title,
-                        style = MaterialTheme.typography.bodyLarge,
-                        color = if (id in hidden) MaterialTheme.colorScheme.onSurfaceVariant else MaterialTheme.colorScheme.onSurface,
-                        modifier = Modifier.weight(1f).padding(start = 16.dp),
-                    )
+                    Column(Modifier.weight(1f).padding(start = 16.dp)) {
+                        Text(
+                            block.title,
+                            style = MaterialTheme.typography.bodyLarge,
+                            color = if (id in hidden || unavailable != null) MaterialTheme.colorScheme.onSurfaceVariant else MaterialTheme.colorScheme.onSurface,
+                        )
+                        if (unavailable != null) {
+                            Text(unavailable, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                        }
+                    }
                     IconButton(onClick = { scope.launch { settings.setOrder(order.move(i, i - 1)) } }, enabled = i > 0) {
                         Icon(Icons.Rounded.KeyboardArrowUp, contentDescription = "Move up")
                     }
@@ -141,7 +146,8 @@ fun SettingsScreen(contentPadding: PaddingValues) {
                         Icon(Icons.Rounded.KeyboardArrowDown, contentDescription = "Move down")
                     }
                     Switch(
-                        checked = id !in hidden,
+                        enabled = unavailable == null,
+                        checked = id !in hidden && unavailable == null,
                         onCheckedChange = { on -> scope.launch { settings.setHidden(id, !on) } },
                         modifier = Modifier.padding(start = 4.dp, end = 8.dp),
                     )

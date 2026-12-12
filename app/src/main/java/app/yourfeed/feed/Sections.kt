@@ -83,7 +83,7 @@ import app.yourfeed.ui.dayLabel
 import app.yourfeed.ui.minutesLabel
 import app.yourfeed.ui.tileColor
 import app.yourfeed.ui.timeFormatter
-import app.yourfeed.ui.weatherIcon
+import app.yourfeed.ui.WeatherIcon
 import kotlinx.coroutines.delay
 import java.time.LocalDateTime
 import java.time.ZonedDateTime
@@ -126,7 +126,7 @@ fun AtAGlanceBlock() {
         )
         Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
             weather?.let { w ->
-                Icon(weatherIcon(w.code, w.isDay), contentDescription = null, tint = MaterialTheme.colorScheme.primary, modifier = Modifier.size(20.dp))
+                WeatherIcon(w.code, w.isDay, size = 20.dp)
                 Text("${w.temp}° · ${w.description}", style = MaterialTheme.typography.bodyLarge, color = MaterialTheme.colorScheme.onSurface)
             } ?: Text(greeting, style = MaterialTheme.typography.bodyLarge, color = MaterialTheme.colorScheme.onSurfaceVariant)
         }
@@ -238,20 +238,20 @@ fun WeatherBlock() {
                             color = MaterialTheme.colorScheme.onSurface,
                         )
                         Text(
-                            "H ${w.high}° · L ${w.low}°" + if (w.rainChance >= 20) " · Rain ${w.rainChance}%" else "",
+                            "H ${w.high}° · L ${w.low}°" + if (w.rainChance >= 30) " · Rain ${w.rainChance}% later" else "",
                             style = MaterialTheme.typography.bodyMedium,
                             color = MaterialTheme.colorScheme.onSurfaceVariant,
                         )
                     }
-                    Icon(weatherIcon(w.code, w.isDay), contentDescription = null, tint = MaterialTheme.colorScheme.primary, modifier = Modifier.size(56.dp))
+                    WeatherIcon(w.code, w.isDay, size = 56.dp)
                 }
             } else {
                 Column(Modifier.padding(horizontal = 12.dp, vertical = 14.dp), verticalArrangement = Arrangement.spacedBy(14.dp)) {
                     Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
-                        w.hours.forEach { h -> ForecastCell(h.label, weatherIcon(h.code, h.isDay), "${h.temp}°") }
+                        w.hours.forEach { h -> ForecastCell(h.label, h.code, h.isDay, "${h.temp}°") }
                     }
                     Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
-                        w.days.forEach { d -> ForecastCell(d.label, weatherIcon(d.code), "${d.high}° ${d.low}°") }
+                        w.days.forEach { d -> ForecastCell(d.label, d.code, true, "${d.high}°", "${d.low}°") }
                     }
                 }
             }
@@ -260,11 +260,15 @@ fun WeatherBlock() {
 }
 
 @Composable
-private fun ForecastCell(label: String, icon: ImageVector, value: String) {
+private fun ForecastCell(label: String, code: Int, isDay: Boolean, value: String, low: String? = null) {
     Column(horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(4.dp)) {
         Text(label, style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
-        Icon(icon, contentDescription = null, tint = MaterialTheme.colorScheme.primary, modifier = Modifier.size(22.dp))
-        Text(value, style = MaterialTheme.typography.labelLarge, color = MaterialTheme.colorScheme.onSurface)
+        WeatherIcon(code, isDay, size = 22.dp)
+        Row(horizontalArrangement = Arrangement.spacedBy(4.dp)) {
+            Text(value, style = MaterialTheme.typography.labelLarge, color = MaterialTheme.colorScheme.onSurface)
+            // The low is dimmed so "5° 0°" reads as high and low, as in Pixel Weather.
+            if (low != null) Text(low, style = MaterialTheme.typography.labelLarge, color = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.7f))
+        }
     }
 }
 

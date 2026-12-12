@@ -47,7 +47,9 @@ fun FeedScreen(
     val settings = remember { FeedSettings(context) }
     val order by settings.order.collectAsStateWithLifecycle(initialValue = FeedRegistry.ids)
     val hidden by settings.hidden.collectAsStateWithLifecycle(initialValue = emptySet())
-    val blocks = order.filter { it !in hidden }.mapNotNull { FeedRegistry.find(it) }
+    val blocks = order
+        .filter { it !in hidden && FeedRegistry.unavailableReason(it) == null }
+        .mapNotNull { FeedRegistry.find(it) }
 
     LazyColumn(
         modifier = modifier.fillMaxSize(),

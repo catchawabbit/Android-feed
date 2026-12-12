@@ -3,7 +3,9 @@ package app.yourfeed.ui
 import android.content.Context
 import android.content.Intent
 import android.text.format.DateFormat
+import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.Image
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
@@ -30,7 +32,10 @@ import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.ImageBitmap
+import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.platform.LocalContext
@@ -78,16 +83,50 @@ fun AppIcons(pkgs: List<String>) {
     }
 }
 
-fun weatherIcon(code: Int, isDay: Boolean = true): ImageVector = when (code) {
-    0, 1 -> if (isDay) Icons.Rounded.WbSunny else Icons.Rounded.NightsStay
-    2 -> if (isDay) Icons.Rounded.WbCloudy else Icons.Rounded.NightsStay
-    3 -> Icons.Rounded.Cloud
-    45, 48 -> Icons.Rounded.Dehaze
-    51, 53, 55, 56, 57 -> Icons.Rounded.Grain
-    61, 63, 65, 66, 67, 80, 81, 82 -> Icons.Rounded.Umbrella
-    71, 73, 75, 77, 85, 86 -> Icons.Rounded.AcUnit
-    95, 96, 99 -> Icons.Rounded.FlashOn
-    else -> Icons.Rounded.Cloud
+private enum class Below { None, Drizzle, Rain, Fog }
+
+/**
+ * Weather symbol for a WMO code. Rain, drizzle and fog are a cloud with drops or mist lines
+ * drawn under it, since the standard icon set has no clear symbols for them.
+ */
+@Composable
+fun WeatherIcon(code: Int, isDay: Boolean = true, size: Dp = 24.dp, tint: Color = MaterialTheme.colorScheme.primary) {
+    val (icon, below) = when (code) {
+        0, 1 -> (if (isDay) Icons.Rounded.WbSunny else Icons.Rounded.NightsStay) to Below.None
+        2 -> (if (isDay) Icons.Rounded.WbCloudy else Icons.Rounded.NightsStay) to Below.None
+        3 -> Icons.Rounded.Cloud to Below.None
+        45, 48 -> Icons.Rounded.Cloud to Below.Fog
+        51, 53, 55, 56, 57 -> Icons.Rounded.Cloud to Below.Drizzle
+        61, 63, 65, 66, 67, 80, 81, 82 -> Icons.Rounded.Cloud to Below.Rain
+        71, 73, 75, 77, 85, 86 -> Icons.Rounded.AcUnit to Below.None
+        95, 96, 99 -> Icons.Rounded.FlashOn to Below.None
+        else -> Icons.Rounded.Cloud to Below.None
+    }
+    if (below == Below.None) {
+        Icon(icon, contentDescription = null, tint = tint, modifier = Modifier.size(size))
+        return
+    }
+    Box(Modifier.size(size)) {
+        // The cloud glyph sits in the top part; its bottom edge ends at about 67% of the box.
+        Icon(icon, contentDescription = null, tint = tint, modifier = Modifier.size(size * 0.8f).align(Alignment.TopCenter))
+        Canvas(Modifier.matchParentSize()) {
+            val w = this.size.width
+            val stroke = w * 0.08f
+            when (below) {
+                Below.Rain -> listOf(0.32f, 0.5f, 0.68f).forEach { x ->
+                    drawLine(tint, Offset(w * x, w * 0.74f), Offset(w * (x - 0.07f), w * 0.95f), stroke, StrokeCap.Round)
+                }
+                Below.Drizzle -> listOf(0.36f, 0.64f).forEach { x ->
+                    drawCircle(tint, radius = stroke * 0.8f, center = Offset(w * x, w * 0.84f))
+                }
+                Below.Fog -> {
+                    drawLine(tint, Offset(w * 0.18f, w * 0.78f), Offset(w * 0.82f, w * 0.78f), stroke, StrokeCap.Round)
+                    drawLine(tint, Offset(w * 0.28f, w * 0.93f), Offset(w * 0.72f, w * 0.93f), stroke, StrokeCap.Round)
+                }
+                Below.None -> Unit
+            }
+        }
+    }
 }
 
 fun timeFormatter(context: Context): DateTimeFormatter =

@@ -28,7 +28,7 @@ object ScreenTimeSource {
 
         val today = foreground(usm, todayStart, now)
         val yesterday = foreground(usm, yesterdayStart, todayStart)
-        val hidden = setOf(context.packageName, launcherPackage(context))
+        val hidden = launcherPackages(context) + context.packageName
         val visible = today.first.filterKeys { it !in hidden }
         ScreenTime(
             totalMinutes = (visible.values.sum() / 60_000).toInt(),
@@ -68,8 +68,9 @@ object ScreenTimeSource {
         return totals to unlocks
     }
 
-    private fun launcherPackage(context: Context): String {
+    /** Every installed home app: time on the home screen or in Recents isn't app use. */
+    private fun launcherPackages(context: Context): Set<String> {
         val home = android.content.Intent(android.content.Intent.ACTION_MAIN).addCategory(android.content.Intent.CATEGORY_HOME)
-        return context.packageManager.resolveActivity(home, 0)?.activityInfo?.packageName.orEmpty()
+        return context.packageManager.queryIntentActivities(home, 0).map { it.activityInfo.packageName }.toSet()
     }
 }
