@@ -4,6 +4,7 @@ import android.animation.ValueAnimator
 import android.content.Context
 import android.graphics.PixelFormat
 import android.os.RemoteException
+import android.os.SystemClock
 import android.provider.Settings
 import android.util.Log
 import android.view.ContextThemeWrapper
@@ -94,10 +95,25 @@ class OverlayWindow(
     /** True while the launcher is in the background; an overlay layer must then not cover other apps. */
     private var launcherPaused = false
 
+    /**
+     * Until when coming back to the home screen should bring the feed back. Set when the feed
+     * opens something, so Back from an app, Settings or the widget picker lands in the feed again,
+     * as with Google's feed. Pressing Home (the launcher closes the feed) clears it.
+     */
+    private var returnToFeedUntil = 0L
+    private val reopen = Runnable {
+        if (!launcherPaused && progress == 0f && SystemClock.uptimeMillis() < returnToFeedUntil) {
+            returnToFeedUntil = 0L
+            root.alpha = 0f
+            setProgress(1f, notifyLauncher = true)
+            root.animate().alpha(1f).setDuration(REOPEN_FADE_MS).start()
+        }
+    }
+
     private val launchListener: () -> Unit = {
         // Android only lets the feed open an app while the feed is on screen, so it can't vanish
-        // first. It fades out at once instead, while the app's own opening animation plays,
-        // and then closes for good: coming back home shows the normal home screen.
+        // first. It fades out at once instead, while the app's own opening animation plays.
+        returnToFeedUntil = SystemClock.uptimeMillis() + RETURN_WINDOW_MS
         root.animate().cancel()
         root.animate().alpha(0f).setDuration(LAUNCH_FADE_MS).withEndAction {
             setProgress(0f, notifyLauncher = true)
@@ -183,6 +199,7 @@ class OverlayWindow(
         animator?.cancel()
         animator = null
         root.removeCallbacks(closeIfFocusLost)
+        root.removeCallbacks(reopen)
         root.animate().cancel()
         if (Apps.onLaunched === launchListener) Apps.onLaunched = null
         Widgets.stopListening()
@@ -202,6 +219,12 @@ class OverlayWindow(
 
     fun startScroll() {
         animator?.cancel()
+        cancelReturn()
+    }
+
+    private fun cancelReturn() {
+        returnToFeedUntil = 0L
+        root.removeCallbacks(reopen)
     }
 
     fun onScroll(value: Float) = setProgress(value, notifyLauncher = false)
@@ -210,7 +233,9 @@ class OverlayWindow(
 
     fun open() = animateTo(1f)
 
+    /** Called by the launcher, e.g. when Home is pressed: go to the plain home screen and stay there. */
     fun close(animate: Boolean) {
+        cancelReturn()
         if (animate) animateTo(0f) else setProgress(0f, notifyLauncher = true)
     }
 
@@ -230,11 +255,18 @@ class OverlayWindow(
         launcherPaused = false
         if (progress >= 1f) owner.onResume()
         updateWindow()
+        // Back from something the feed opened: show the feed again. The short delay lets the
+        // launcher first report Home (which cancels this) or a swipe it is handling itself.
+        if (returnToFeedUntil > 0L) {
+            root.removeCallbacks(reopen)
+            root.postDelayed(reopen, REOPEN_DELAY_MS)
+        }
     }
 
     // --- Driven by the user inside the feed --------------------------------------------------
 
     override fun onBack() = close(animate = true)
+
 
     override fun onDragBy(dxPx: Float) {
         animator?.cancel()
@@ -320,6 +352,9 @@ class OverlayWindow(
         const val MAX_PASS_THROUGH_ALPHA = 0.8f
         const val LAUNCH_FADE_MS = 120L
         const val FOCUS_GRACE_MS = 400L
+        const val RETURN_WINDOW_MS = 10 * 60_000L
+        const val REOPEN_DELAY_MS = 150L
+        const val REOPEN_FADE_MS = 150L
 
         const val OPEN_FLAGS = WindowManager.LayoutParams.FLAG_LAYOUT_IN_SCREEN or
             WindowManager.LayoutParams.FLAG_HARDWARE_ACCELERATED or
