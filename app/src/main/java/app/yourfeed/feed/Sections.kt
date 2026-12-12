@@ -126,15 +126,20 @@ fun AtAGlanceBlock() {
             now.format(DateTimeFormatter.ofPattern("EEE, MMM d")),
             style = MaterialTheme.typography.displaySmall.copy(fontWeight = FontWeight.Normal),
             color = MaterialTheme.colorScheme.onSurface,
+            // The date opens the calendar at today.
+            modifier = Modifier.clip(RoundedCornerShape(12.dp)).clickable { openCalendarToday(context) },
         )
-        Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+        Row(
+            Modifier.clip(RoundedCornerShape(8.dp)).clickable { openWeather(context) }.padding(vertical = 2.dp),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(8.dp),
+        ) {
             weather?.let { w ->
                 WeatherIcon(w.code, w.isDay, size = 20.dp)
                 Text(
                     "${w.temp}° · ${w.description}",
                     style = MaterialTheme.typography.bodyLarge,
                     color = MaterialTheme.colorScheme.onSurface,
-                    modifier = Modifier.clip(RoundedCornerShape(8.dp)).clickable { openWeather(context) },
                 )
                 Text("H ${w.high}° L ${w.low}°", style = MaterialTheme.typography.bodyLarge, color = MaterialTheme.colorScheme.onSurfaceVariant)
             } ?: Text(greeting, style = MaterialTheme.typography.bodyLarge, color = MaterialTheme.colorScheme.onSurfaceVariant)
@@ -161,13 +166,13 @@ fun AtAGlanceBlock() {
                 horizontalArrangement = Arrangement.spacedBy(8.dp),
             ) {
                 s.nextAlarm?.takeIf { it.isBefore(ZonedDateTime.now().plusHours(24)) }?.let { alarm ->
-                    Chip(Icons.Rounded.Alarm, alarm.format(timeFormatter(context))) { Apps.open(context, Pkg.CLOCK) }
+                    Chip(Icons.Rounded.Alarm, alarm.format(timeFormatter(context))) { openAlarms(context) }
                 }
                 if (s.phoneBattery >= 0) {
                     Chip(
                         if (s.charging) Icons.Rounded.BatteryChargingFull else Icons.Rounded.BatteryFull,
                         "Phone ${s.phoneBattery}%",
-                    )
+                    ) { openBattery(context) }
                 }
                 s.devices.forEach { d ->
                     val icon = when (d.kind) {
@@ -175,11 +180,34 @@ fun AtAGlanceBlock() {
                         DeviceBattery.Kind.Watch -> Icons.Rounded.Watch
                         DeviceBattery.Kind.Other -> Icons.Rounded.Bluetooth
                     }
-                    Chip(icon, "${d.name} ${d.level}%")
+                    Chip(icon, "${d.name} ${d.level}%") { openBluetooth(context) }
                 }
             }
         }
     }
+}
+
+/** The calendar app on today, or just the calendar app. */
+internal fun openCalendarToday(context: android.content.Context) {
+    val today = android.net.Uri.parse("content://com.android.calendar/time/${System.currentTimeMillis()}")
+    if (!Apps.start(context, android.content.Intent(android.content.Intent.ACTION_VIEW, today))) Apps.open(context, Pkg.CALENDAR)
+}
+
+/** The clock app's alarm list. */
+internal fun openAlarms(context: android.content.Context) {
+    if (!Apps.start(context, android.content.Intent(android.provider.AlarmClock.ACTION_SHOW_ALARMS))) Apps.open(context, Pkg.CLOCK)
+}
+
+/** Battery settings, with usage. */
+internal fun openBattery(context: android.content.Context) {
+    if (!Apps.start(context, android.content.Intent(android.content.Intent.ACTION_POWER_USAGE_SUMMARY))) {
+        Apps.start(context, android.content.Intent(android.provider.Settings.ACTION_BATTERY_SAVER_SETTINGS))
+    }
+}
+
+/** Bluetooth settings, where connected devices and their batteries are. */
+internal fun openBluetooth(context: android.content.Context) {
+    Apps.start(context, android.content.Intent(android.provider.Settings.ACTION_BLUETOOTH_SETTINGS))
 }
 
 @Composable
