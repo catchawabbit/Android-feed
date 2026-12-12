@@ -117,7 +117,9 @@ object WeatherSource {
     /** Latitude, longitude and place name. Falls back to the last place seen, so travel days still work offline. */
     private suspend fun currentLocation(context: Context): Triple<Double, Double, String>? {
         val prefs = context.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
-        val fresh = if (Access.location(context)) freshLocation(context) else null
+        // Android may refuse a location fix while the feed loads in the background;
+        // the last place seen is then used instead of giving up.
+        val fresh = if (Access.location(context)) runCatching { freshLocation(context) }.getOrNull() else null
         if (fresh != null) {
             val place = placeName(context, fresh) ?: prefs.getString("place", null) ?: ""
             prefs.edit()

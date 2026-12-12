@@ -73,6 +73,7 @@ fun FeedScreen(
                 "screen" -> ScreenTimeBlock()
                 "photo" -> MemoriesBlock()
                 "news" -> NewsBlock()
+                "apps" -> AppsBlock()
                 else -> {
                     val widgetId = Widgets.widgetId(block.id)
                     if (widgetId != null) WidgetBlock(widgetId) else PlaceholderBlock(block)

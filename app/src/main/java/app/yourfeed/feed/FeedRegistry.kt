@@ -1,6 +1,7 @@
 package app.yourfeed.feed
 
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.rounded.Apps
 import androidx.compose.material.icons.rounded.Chat
 import androidx.compose.material.icons.rounded.CheckCircle
 import androidx.compose.material.icons.rounded.DirectionsCar
@@ -42,6 +43,7 @@ object FeedRegistry {
     val all: List<FeedBlock> = listOf(
         FeedBlock(SEARCH, "Search", Icons.Rounded.Search, 0, "Google search and voice search"),
         FeedBlock(AT_A_GLANCE, "At a glance", Icons.Rounded.Today, 1, "Date, weather and next event"),
+        FeedBlock("apps", "Apps", Icons.Rounded.Apps, 1, "Suggested and recent apps"),
         FeedBlock("travel", "Travel", Icons.Rounded.FlightTakeoff, 3, "Flights and hotels from Gmail and Outlook"),
         FeedBlock("weather", "Weather", Icons.Rounded.WbSunny, 1, "Open-Meteo"),
         FeedBlock("media", "Now playing", Icons.Rounded.MusicNote, 1, "YouTube Music and other players"),
@@ -68,7 +70,7 @@ object FeedRegistry {
         ?: if (id.startsWith(app.yourfeed.data.Widgets.PREFIX)) FeedBlock(id, "Widget", Icons.Rounded.Widgets, 1, "") else null
 
     /** Sections that are built. The rest stay out of the feed until their stage arrives. */
-    private val built = setOf(SEARCH, AT_A_GLANCE, "weather", "media", "next", "messages", "screen", "photo", "news")
+    private val built = setOf(SEARCH, AT_A_GLANCE, "apps", "weather", "media", "next", "messages", "screen", "photo", "news")
 
     /** Why a section can't be shown yet, or null if it can. */
     fun unavailableReason(id: String): String? {

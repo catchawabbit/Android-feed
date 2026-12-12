@@ -95,7 +95,15 @@ class FeedSettings(context: Context) {
         /** Keeps the saved order, drops unknown ids and appends blocks added in newer versions. */
         fun merge(saved: List<String>): List<String> {
             val known = saved.filter { FeedRegistry.find(it) != null || it.startsWith(Widgets.PREFIX) }.distinct()
-            return known + FeedRegistry.ids.filter { it !in known }
+            val result = known.toMutableList()
+            // A section added in a newer version goes right after the section before it in the
+            // default order, so it appears where it was designed to rather than at the bottom.
+            FeedRegistry.ids.forEachIndexed { i, id ->
+                if (id in result) return@forEachIndexed
+                val before = FeedRegistry.ids.take(i).lastOrNull { it in result }
+                result.add(if (before == null) 0 else result.indexOf(before) + 1, id)
+            }
+            return result
         }
     }
 }

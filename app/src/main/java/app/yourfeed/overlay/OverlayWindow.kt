@@ -93,12 +93,29 @@ class OverlayWindow(
 
     /** True while the launcher is in the background; an overlay layer must then not cover other apps. */
     private var launcherPaused = false
-    private val closeIfStillShowing = Runnable { if (!launcherPaused) close(animate = false) }
+
+    /** True from the moment the feed opens an app until the launcher is back in front. */
+    private var hiddenForLaunch = false
+
+    /** If the launcher never went to the background, nothing opened after all: show the feed again. */
+    private val unhideIfNothingOpened = Runnable {
+        if (hiddenForLaunch && !launcherPaused) {
+            hiddenForLaunch = false
+            updateWindow()
+        }
+    }
+
     private val launchListener: () -> Unit = {
-        // The launcher normally reports that it paused, which hides the feed. If it doesn't,
-        // close the feed so it can never sit on top of the app that was opened.
-        root.removeCallbacks(closeIfStillShowing)
-        root.postDelayed(closeIfStillShowing, 700)
+        // Android only lets the feed open an app while the feed is on screen, so it can't vanish
+        // first. It fades out at once instead, while the app's own opening animation plays.
+        root.removeCallbacks(unhideIfNothingOpened)
+        root.animate().cancel()
+        root.animate().alpha(0f).setDuration(LAUNCH_FADE_MS).withEndAction {
+            hiddenForLaunch = true
+            updateWindow()
+            root.alpha = 1f
+        }.start()
+        root.postDelayed(unhideIfNothingOpened, 1500)
     }
 
     /** True when the permission changed since this window was made, so it must be rebuilt. */
@@ -163,7 +180,8 @@ class OverlayWindow(
     fun detach() {
         animator?.cancel()
         animator = null
-        root.removeCallbacks(closeIfStillShowing)
+        root.removeCallbacks(unhideIfNothingOpened)
+        root.animate().cancel()
         if (Apps.onLaunched === launchListener) Apps.onLaunched = null
         Widgets.stopListening()
         owner.onDestroy()
@@ -196,13 +214,17 @@ class OverlayWindow(
 
     fun pause() {
         launcherPaused = true
-        root.removeCallbacks(closeIfStillShowing)
         owner.onPause()
         updateWindow()
     }
 
     fun resume() {
         launcherPaused = false
+        // Back on the home screen: the feed is still open where it was, as with Google's feed.
+        hiddenForLaunch = false
+        root.removeCallbacks(unhideIfNothingOpened)
+        root.animate().cancel()
+        root.alpha = 1f
         if (progress >= 1f) owner.onResume()
         updateWindow()
     }
@@ -246,7 +268,7 @@ class OverlayWindow(
         if (!attached) return
         progress = value.coerceIn(0f, 1f)
         root.translationX = -(1f - progress) * screenWidth
-        root.visibility = if (progress > 0f && !launcherPaused) View.VISIBLE else View.INVISIBLE
+        root.visibility = if (progress > 0f && !launcherPaused && !hiddenForLaunch) View.VISIBLE else View.INVISIBLE
         updateWindow()
         val wasOpen = owner.isResumed
         if (progress >= 1f) owner.onResume() else owner.onPause()
@@ -267,7 +289,8 @@ class OverlayWindow(
      */
     private fun updateWindow() {
         if (!attached) return
-        val shown = progress > 0f && !launcherPaused
+        val shown = progress > 0f && !launcherPaused && !hiddenForLaunch
+        root.visibility = if (shown) View.VISIBLE else View.INVISIBLE
         val radius = if (shown && blurAvailable.value) (progress * MAX_BLUR).toInt() else 0
         var flags = if (shown) OPEN_FLAGS else CLOSED_FLAGS
         if (radius > 0) flags = flags or WindowManager.LayoutParams.FLAG_BLUR_BEHIND
@@ -292,6 +315,7 @@ class OverlayWindow(
         const val FLING_VELOCITY = 1000f
         const val MAX_BLUR = 90
         const val MAX_PASS_THROUGH_ALPHA = 0.8f
+        const val LAUNCH_FADE_MS = 120L
 
         const val OPEN_FLAGS = WindowManager.LayoutParams.FLAG_LAYOUT_IN_SCREEN or
             WindowManager.LayoutParams.FLAG_HARDWARE_ACCELERATED or
