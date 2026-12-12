@@ -22,7 +22,7 @@ data class AppsNow(val suggested: List<String>, val recent: List<String>)
 object RecentAppsSource {
     private val ignored = setOf("com.android.systemui", "com.google.android.permissioncontroller", "android")
 
-    suspend fun load(context: Context, recentCount: Int = 8, suggestedCount: Int = 4): AppsNow? = withContext(Dispatchers.IO) {
+    suspend fun load(context: Context, recentCount: Int = 5, suggestedCount: Int = 0): AppsNow? = withContext(Dispatchers.IO) {
         if (!Access.usage(context)) return@withContext null
         val usm = context.getSystemService(UsageStatsManager::class.java)
         val now = System.currentTimeMillis()

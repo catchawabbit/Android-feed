@@ -624,33 +624,27 @@ fun AppsBlock() {
         SectionHeader("Apps")
         val a = apps
         when {
-            !hasAccess -> TileGroup(1) { SetupTile(Icons.Rounded.HourglassEmpty, "Allow usage access", "Shows your suggested and recent apps") }
+            !hasAccess -> TileGroup(1) { SetupTile(Icons.Rounded.HourglassEmpty, "Allow usage access", "Shows the apps you used last") }
             a == null -> TileGroup(1) { QuietTile("Loading apps…") }
             else -> {
-                val rows = buildList {
-                    if (a.suggested.isNotEmpty()) add("Suggested" to a.suggested)
-                    if (a.recent.isNotEmpty()) add("Recent" to a.recent)
-                }
-                if (rows.isEmpty()) {
+                val recent = a.recent.take(RECENT_APPS)
+                if (recent.isEmpty()) {
                     TileGroup(1) { QuietTile("No recent apps yet") }
                     return@Column
                 }
-                TileGroup(rows.size) { i ->
-                    val (title, pkgs) = rows[i]
-                    Column(Modifier.padding(horizontal = 12.dp, vertical = 12.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
-                        Text(title, style = MaterialTheme.typography.labelLarge, color = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.padding(start = 8.dp))
-                        pkgs.chunked(4).forEach { line ->
-                            Row(Modifier.fillMaxWidth()) {
-                                line.forEach { AppTile(it, Modifier.weight(1f)) }
-                                repeat(4 - line.size) { Spacer(Modifier.weight(1f)) }
-                            }
-                        }
+                TileGroup(1) {
+                    Row(Modifier.fillMaxWidth().padding(horizontal = 8.dp, vertical = 10.dp)) {
+                        recent.forEach { AppTile(it, Modifier.weight(1f)) }
+                        repeat(RECENT_APPS - recent.size) { Spacer(Modifier.weight(1f)) }
                     }
                 }
             }
         }
     }
 }
+
+/** One row of the apps used most recently. */
+private const val RECENT_APPS = 5
 
 @Composable
 private fun AppTile(pkg: String, modifier: Modifier) {
@@ -661,7 +655,7 @@ private fun AppTile(pkg: String, modifier: Modifier) {
         horizontalAlignment = Alignment.CenterHorizontally,
         verticalArrangement = Arrangement.spacedBy(6.dp),
     ) {
-        AppIcon(pkg, size = 52.dp, clickable = false)
+        AppIcon(pkg, size = 48.dp, clickable = false)
         Text(label, style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.onSurface, maxLines = 1, overflow = TextOverflow.Ellipsis)
     }
 }
