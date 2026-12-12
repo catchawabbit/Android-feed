@@ -33,7 +33,7 @@ the same debug key (`app/debug.keystore`), so each one installs over the last.
 ## Stages
 
 - **Stage 0 (this build):** overlay in Lawnchair, theme, feed engine, placeholder sections.
-- **Stage 1:** phone data (calendar, messages, media, weather, screen time, photos, news, Reddit, widgets, edit mode).
+- **Stage 1:** phone data (calendar, messages, media, weather, screen time, photos, news, widgets, search, edit mode).
 - **Stage 2:** Gmail, Outlook, To Do, Keep reminders.
 - **Stage 3:** commute, travel, packages, teams, stocks.
 

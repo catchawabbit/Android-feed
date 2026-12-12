@@ -11,7 +11,6 @@ import androidx.compose.material.icons.rounded.List
 import androidx.compose.material.icons.rounded.LocationOn
 import androidx.compose.material.icons.rounded.MailOutline
 import androidx.compose.material.icons.rounded.Notifications
-import androidx.compose.material.icons.rounded.Person
 import androidx.compose.material.icons.rounded.Phone
 import androidx.compose.material.icons.rounded.Place
 import androidx.compose.material.icons.rounded.PlayArrow
@@ -53,12 +52,11 @@ object FeedRegistry {
         FeedBlock("tasks", "Tasks", Icons.Rounded.CheckCircle, 2, "Microsoft To Do and Keep reminders"),
         FeedBlock("widgets", "Widgets", Icons.Rounded.Add, 1, "Widgets from any app, placed anywhere"),
         FeedBlock("screen", "Screen time", Icons.Rounded.Phone, 1, "Android usage access"),
-        FeedBlock("teams", "Your teams", Icons.Rounded.ThumbUp, 3, "Liverpool, Bayern, Cowboys, 49ers, Mavericks, Lakers"),
+        FeedBlock("teams", "Your teams", Icons.Rounded.ThumbUp, 3, "Liverpool, Man City, Bayern, Cowboys, 49ers, Mavericks, Lakers, national teams"),
         FeedBlock("parcels", "Packages", Icons.Rounded.ShoppingCart, 3, "17TRACK and shipping emails"),
         FeedBlock("stocks", "Stocks", Icons.Rounded.List, 3, "TradingView list, IBKR, Trade Republic"),
         FeedBlock("photo", "On this day", Icons.Rounded.Face, 1, "Photos on the phone"),
-        FeedBlock("news", "News", Icons.Rounded.Notifications, 1, "Your RSS sources"),
-        FeedBlock("reddit", "Reddit", Icons.Rounded.Person, 1, "Your subreddits"),
+        FeedBlock("news", "News", Icons.Rounded.Notifications, 1, "Your topics, from Google News and design sites"),
     )
 
     val ids: List<String> = all.map { it.id }
