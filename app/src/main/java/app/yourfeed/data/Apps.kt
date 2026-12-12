@@ -1,6 +1,8 @@
 package app.yourfeed.data
 
+import android.app.ActivityOptions
 import android.app.PendingIntent
+import android.os.Build
 import android.content.ActivityNotFoundException
 import android.content.Context
 import android.content.Intent
@@ -30,6 +32,10 @@ object Pkg {
 object Apps {
     private const val TAG = "YourFeedApps"
 
+    /** Set by the feed window: told after every app the feed opens, so the feed can get out of the way. */
+    @Volatile
+    var onLaunched: (() -> Unit)? = null
+
     fun isInstalled(context: Context, pkg: String): Boolean = try {
         context.packageManager.getApplicationInfo(pkg, 0)
         true
@@ -55,6 +61,7 @@ object Apps {
     fun start(context: Context, intent: Intent): Boolean = try {
         // The feed runs outside an activity, so every launch needs a new task.
         context.startActivity(intent.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
+        onLaunched?.invoke()
         true
     } catch (e: ActivityNotFoundException) {
         Log.w(TAG, "Nothing handles $intent")
@@ -68,7 +75,16 @@ object Apps {
     fun send(pendingIntent: PendingIntent?, fallbackContext: Context, fallbackPkg: String) {
         try {
             if (pendingIntent != null) {
-                pendingIntent.send()
+                // Since Android 14 the sender must say it lends its right to open apps to the intent.
+                val options = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
+                    ActivityOptions.makeBasic()
+                        .setPendingIntentBackgroundActivityStartMode(ActivityOptions.MODE_BACKGROUND_ACTIVITY_START_ALLOWED)
+                        .toBundle()
+                } else {
+                    null
+                }
+                pendingIntent.send(fallbackContext, 0, null, null, null, null, options)
+                onLaunched?.invoke()
                 return
             }
         } catch (e: PendingIntent.CanceledException) {

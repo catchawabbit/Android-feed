@@ -1,6 +1,5 @@
 package app.yourfeed.feed
 
-import android.content.ActivityNotFoundException
 import android.content.Context
 import android.content.Intent
 import android.net.Uri
@@ -28,6 +27,8 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.unit.dp
 import app.yourfeed.R
+import app.yourfeed.data.Apps
+import app.yourfeed.data.Pkg
 import app.yourfeed.ui.tileColor
 
 /**
@@ -71,8 +72,10 @@ fun SearchBar() {
 private fun openSearch(context: Context) {
     launchFirst(
         context,
+        // The Google app's own search screen, as the Pixel home screen opens it.
+        Intent("android.search.action.GLOBAL_SEARCH").setPackage(Pkg.GOOGLE),
+        Intent(Intent.ACTION_WEB_SEARCH).setPackage(Pkg.GOOGLE),
         Intent("android.search.action.GLOBAL_SEARCH"),
-        Intent(Intent.ACTION_WEB_SEARCH),
         Intent(Intent.ACTION_VIEW, Uri.parse("https://www.google.com")),
     )
 }
@@ -80,19 +83,13 @@ private fun openSearch(context: Context) {
 private fun openVoiceSearch(context: Context) {
     launchFirst(
         context,
-        Intent(RecognizerIntent.ACTION_WEB_SEARCH),
+        Intent(RecognizerIntent.ACTION_WEB_SEARCH).setPackage(Pkg.GOOGLE),
         Intent(RecognizerIntent.ACTION_VOICE_SEARCH_HANDS_FREE),
+        Intent(RecognizerIntent.ACTION_WEB_SEARCH),
     )
 }
 
-/** Starts the first intent some app can handle. The feed runs outside an activity, hence NEW_TASK. */
+/** Starts the first intent some app can handle. */
 private fun launchFirst(context: Context, vararg intents: Intent) {
-    for (intent in intents) {
-        try {
-            context.startActivity(intent.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
-            return
-        } catch (e: ActivityNotFoundException) {
-        } catch (e: SecurityException) {
-        }
-    }
+    intents.firstOrNull { Apps.start(context, it) }
 }

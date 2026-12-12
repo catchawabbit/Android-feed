@@ -18,6 +18,8 @@ class FeedOverlayService : Service() {
 
     private val main = Handler(Looper.getMainLooper())
     private var window: OverlayWindow? = null
+    private var lastParams: WindowManager.LayoutParams? = null
+    private var lastCallback: ILauncherOverlayCallback? = null
 
     private fun onMain(block: () -> Unit) {
         main.post(block)
@@ -27,6 +29,8 @@ class FeedOverlayService : Service() {
         window?.detach()
         window = null
         if (params?.token == null) return
+        lastParams = params
+        lastCallback = callback
         window = OverlayWindow(this, params, callback).also { it.attach() }
     }
 
@@ -54,7 +58,11 @@ class FeedOverlayService : Service() {
 
         override fun onPause() = onMain { window?.pause() }
 
-        override fun onResume() = onMain { window?.resume() }
+        override fun onResume() = onMain {
+            // "Display over other apps" was switched on or off: rebuild the window as the right kind.
+            if (window?.needsRebuild() == true) attach(lastParams, lastCallback)
+            window?.resume()
+        }
 
         override fun openOverlay(options: Int) = onMain { window?.open() }
 

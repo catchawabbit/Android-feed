@@ -28,6 +28,7 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import app.yourfeed.data.Widgets
 import app.yourfeed.ui.SectionHeader
 import app.yourfeed.ui.TileGroup
 import java.time.LocalDateTime
@@ -72,7 +73,10 @@ fun FeedScreen(
                 "screen" -> ScreenTimeBlock()
                 "photo" -> MemoriesBlock()
                 "news" -> NewsBlock()
-                else -> PlaceholderBlock(block)
+                else -> {
+                    val widgetId = Widgets.widgetId(block.id)
+                    if (widgetId != null) WidgetBlock(widgetId) else PlaceholderBlock(block)
+                }
             }
         }
         item(key = "footer") {

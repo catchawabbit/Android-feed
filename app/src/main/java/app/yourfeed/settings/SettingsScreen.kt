@@ -9,6 +9,7 @@ import android.net.Uri
 import android.provider.Settings
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
@@ -27,6 +28,9 @@ import androidx.compose.material.icons.rounded.Bluetooth
 import androidx.compose.material.icons.rounded.Call
 import androidx.compose.material.icons.rounded.CheckCircle
 import androidx.compose.material.icons.rounded.Close
+import androidx.compose.material.icons.rounded.Delete
+import androidx.compose.material.icons.rounded.TouchApp
+import androidx.compose.material.icons.rounded.Widgets
 import androidx.compose.material.icons.rounded.Event
 import androidx.compose.material.icons.rounded.HourglassEmpty
 import androidx.compose.material.icons.rounded.KeyboardArrowDown
@@ -63,6 +67,7 @@ import app.yourfeed.data.Access
 import app.yourfeed.data.Apps
 import app.yourfeed.data.FeedNotificationListener
 import app.yourfeed.data.NewsSource
+import app.yourfeed.data.Widgets
 import app.yourfeed.feed.FeedData
 import app.yourfeed.feed.FeedRegistry
 import app.yourfeed.feed.FeedSettings
@@ -72,7 +77,7 @@ import kotlinx.coroutines.launch
 
 /** The app's own screen: what the feed may read, the feed's layout, news topics and look. */
 @Composable
-fun SettingsScreen(contentPadding: PaddingValues) {
+fun SettingsScreen(contentPadding: PaddingValues, onAddWidget: () -> Unit) {
     val context = LocalContext.current
     val settings = remember { FeedSettings(context) }
     val scope = rememberCoroutineScope()
@@ -87,6 +92,7 @@ fun SettingsScreen(contentPadding: PaddingValues) {
     val hidden by settings.hidden.collectAsStateWithLifecycle(initialValue = emptySet())
     val topics by settings.newsTopics.collectAsStateWithLifecycle(initialValue = NewsSource.defaultTopics)
     val dark by settings.darkTheme.collectAsStateWithLifecycle(initialValue = true)
+    val widgetSizes by settings.widgetSizes.collectAsStateWithLifecycle(initialValue = emptyMap())
 
     LazyColumn(
         Modifier.fillMaxSize(),
@@ -124,6 +130,7 @@ fun SettingsScreen(contentPadding: PaddingValues) {
                 val id = order[i]
                 val block = FeedRegistry.find(id) ?: return@TileGroup
                 val unavailable = FeedRegistry.unavailableReason(id)
+                val widgetId = Widgets.widgetId(id)
                 Row(
                     Modifier.padding(start = 16.dp, end = 8.dp, top = 4.dp, bottom = 4.dp),
                     verticalAlignment = Alignment.CenterVertically,
@@ -131,12 +138,22 @@ fun SettingsScreen(contentPadding: PaddingValues) {
                     Icon(block.icon, contentDescription = null, tint = MaterialTheme.colorScheme.primary, modifier = Modifier.size(22.dp))
                     Column(Modifier.weight(1f).padding(start = 16.dp)) {
                         Text(
-                            block.title,
+                            if (widgetId != null) remember(widgetId) { Widgets.label(context, widgetId) } else block.title,
                             style = MaterialTheme.typography.bodyLarge,
                             color = if (id in hidden || unavailable != null) MaterialTheme.colorScheme.onSurfaceVariant else MaterialTheme.colorScheme.onSurface,
                         )
                         if (unavailable != null) {
                             Text(unavailable, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                        }
+                        if (widgetId != null) {
+                            // Tap to cycle the widget's height.
+                            val size = (widgetSizes[widgetId] ?: 1).coerceIn(0, 2)
+                            Text(
+                                "Size: " + listOf("Small", "Medium", "Large")[size] + " · tap to change",
+                                style = MaterialTheme.typography.bodySmall,
+                                color = MaterialTheme.colorScheme.primary,
+                                modifier = Modifier.clickable { scope.launch { settings.setWidgetSize(widgetId, (size + 1) % 3) } },
+                            )
                         }
                     }
                     IconButton(onClick = { scope.launch { settings.setOrder(order.move(i, i - 1)) } }, enabled = i > 0) {
@@ -145,13 +162,27 @@ fun SettingsScreen(contentPadding: PaddingValues) {
                     IconButton(onClick = { scope.launch { settings.setOrder(order.move(i, i + 1)) } }, enabled = i < order.size - 1) {
                         Icon(Icons.Rounded.KeyboardArrowDown, contentDescription = "Move down")
                     }
-                    Switch(
-                        enabled = unavailable == null,
-                        checked = id !in hidden && unavailable == null,
-                        onCheckedChange = { on -> scope.launch { settings.setHidden(id, !on) } },
-                        modifier = Modifier.padding(start = 4.dp, end = 8.dp),
-                    )
+                    if (widgetId != null) {
+                        IconButton(onClick = {
+                            scope.launch { settings.removeWidget(widgetId) }
+                            Widgets.delete(context, widgetId)
+                        }) { Icon(Icons.Rounded.Delete, contentDescription = "Remove widget") }
+                    } else {
+                        Switch(
+                            enabled = unavailable == null,
+                            checked = id !in hidden && unavailable == null,
+                            onCheckedChange = { on -> scope.launch { settings.setHidden(id, !on) } },
+                            modifier = Modifier.padding(start = 4.dp, end = 8.dp),
+                        )
+                    }
                 }
+            }
+        }
+
+        item(key = "add-widget") {
+            FilledTonalButton(onClick = onAddWidget, modifier = Modifier.padding(start = 8.dp, top = 12.dp)) {
+                Icon(Icons.Rounded.Widgets, contentDescription = null, modifier = Modifier.size(18.dp))
+                Text("Add widget", modifier = Modifier.padding(start = 8.dp))
             }
         }
 
@@ -215,6 +246,9 @@ private fun AccessGroup(tick: Int) {
 
     val items = remember(tick, resultTick) {
         listOf(
+            AccessItem(Icons.Rounded.TouchApp, "Display over other apps", "Lets taps in the feed open apps, search and widgets", Settings.canDrawOverlays(context)) {
+                Apps.start(context, Intent(Settings.ACTION_MANAGE_OVERLAY_PERMISSION, Uri.parse("package:${context.packageName}")))
+            },
             AccessItem(Icons.Rounded.LocationOn, "Location", "Weather where you are, also when travelling", Access.location(context)) {
                 ask(Manifest.permission.ACCESS_COARSE_LOCATION)
             },

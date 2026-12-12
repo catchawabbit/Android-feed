@@ -4,6 +4,7 @@ import android.animation.ValueAnimator
 import android.content.Context
 import android.graphics.PixelFormat
 import android.os.RemoteException
+import android.provider.Settings
 import android.util.Log
 import android.view.ContextThemeWrapper
 import android.view.Gravity
@@ -28,7 +29,10 @@ import androidx.lifecycle.setViewTreeLifecycleOwner
 import androidx.lifecycle.setViewTreeViewModelStoreOwner
 import androidx.savedstate.setViewTreeSavedStateRegistryOwner
 import app.yourfeed.R
+import app.yourfeed.data.Apps
+import app.yourfeed.data.Widgets
 import app.yourfeed.feed.FeedData
+import app.yourfeed.feed.TapsBlockedBanner
 import app.yourfeed.feed.FeedScreen
 import app.yourfeed.feed.FeedSettings
 import app.yourfeed.ui.LocalGlass
@@ -55,14 +59,22 @@ class OverlayWindow(
     private val owner = OverlayLifecycleOwner()
     private val root = OverlayRootView(context, this)
 
+    /**
+     * With "Display over other apps" allowed, the feed is its own on-screen layer. Android only lets
+     * an app open other apps while it is visibly on screen, and a window borrowed from the launcher
+     * doesn't count; without the permission, taps in the feed can't open anything.
+     */
+    val usesOverlayLayer: Boolean = Settings.canDrawOverlays(service)
+
     private val params = WindowManager.LayoutParams(
         WindowManager.LayoutParams.MATCH_PARENT,
         WindowManager.LayoutParams.MATCH_PARENT,
-        WindowManager.LayoutParams.TYPE_APPLICATION,
+        if (usesOverlayLayer) WindowManager.LayoutParams.TYPE_APPLICATION_OVERLAY else WindowManager.LayoutParams.TYPE_APPLICATION,
         CLOSED_FLAGS,
         PixelFormat.TRANSLUCENT,
     ).apply {
-        token = launcherParams.token
+        if (!usesOverlayLayer) token = launcherParams.token
+        alpha = 0f
         gravity = Gravity.TOP or Gravity.START
         layoutInDisplayCutoutMode = WindowManager.LayoutParams.LAYOUT_IN_DISPLAY_CUTOUT_MODE_ALWAYS
         fitInsetsTypes = 0
@@ -78,6 +90,19 @@ class OverlayWindow(
     }
 
     private var progress = 0f
+
+    /** True while the launcher is in the background; an overlay layer must then not cover other apps. */
+    private var launcherPaused = false
+    private val closeIfStillShowing = Runnable { if (!launcherPaused) close(animate = false) }
+    private val launchListener: () -> Unit = {
+        // The launcher normally reports that it paused, which hides the feed. If it doesn't,
+        // close the feed so it can never sit on top of the app that was opened.
+        root.removeCallbacks(closeIfStillShowing)
+        root.postDelayed(closeIfStillShowing, 700)
+    }
+
+    /** True when the permission changed since this window was made, so it must be rebuilt. */
+    fun needsRebuild(): Boolean = Settings.canDrawOverlays(context) != usesOverlayLayer
     private var animator: ValueAnimator? = null
     private var attached = false
 
@@ -101,7 +126,12 @@ class OverlayWindow(
                         val tint = MaterialTheme.colorScheme.surface.copy(alpha = if (blur) 0.38f else 0.86f)
                         CompositionLocalProvider(LocalGlass provides true) {
                             Surface(Modifier.fillMaxSize(), color = tint) {
-                                FeedScreen(contentPadding = WindowInsets.systemBars.asPaddingValues())
+                                FeedScreen(
+                                    contentPadding = WindowInsets.systemBars.asPaddingValues(),
+                                    header = {
+                                        if (!usesOverlayLayer) item(key = "taps") { TapsBlockedBanner() }
+                                    },
+                                )
                             }
                         }
                     }
@@ -118,6 +148,8 @@ class OverlayWindow(
             return
         }
         owner.onStart()
+        Apps.onLaunched = launchListener
+        Widgets.startListening(context)
         FeedData.refresh(context)
         windowManager.addCrossWindowBlurEnabledListener(context.mainExecutor, blurListener)
         try {
@@ -131,6 +163,9 @@ class OverlayWindow(
     fun detach() {
         animator?.cancel()
         animator = null
+        root.removeCallbacks(closeIfStillShowing)
+        if (Apps.onLaunched === launchListener) Apps.onLaunched = null
+        Widgets.stopListening()
         owner.onDestroy()
         if (attached) {
             windowManager.removeCrossWindowBlurEnabledListener(blurListener)
@@ -159,10 +194,17 @@ class OverlayWindow(
         if (animate) animateTo(0f) else setProgress(0f, notifyLauncher = true)
     }
 
-    fun pause() = owner.onPause()
+    fun pause() {
+        launcherPaused = true
+        root.removeCallbacks(closeIfStillShowing)
+        owner.onPause()
+        updateWindow()
+    }
 
     fun resume() {
+        launcherPaused = false
         if (progress >= 1f) owner.onResume()
+        updateWindow()
     }
 
     // --- Driven by the user inside the feed --------------------------------------------------
@@ -204,7 +246,7 @@ class OverlayWindow(
         if (!attached) return
         progress = value.coerceIn(0f, 1f)
         root.translationX = -(1f - progress) * screenWidth
-        root.visibility = if (progress > 0f) View.VISIBLE else View.INVISIBLE
+        root.visibility = if (progress > 0f && !launcherPaused) View.VISIBLE else View.INVISIBLE
         updateWindow()
         val wasOpen = owner.isResumed
         if (progress >= 1f) owner.onResume() else owner.onPause()
@@ -225,12 +267,22 @@ class OverlayWindow(
      */
     private fun updateWindow() {
         if (!attached) return
-        val radius = if (blurAvailable.value) (progress * MAX_BLUR).toInt() else 0
-        var flags = if (progress > 0f) OPEN_FLAGS else CLOSED_FLAGS
+        val shown = progress > 0f && !launcherPaused
+        val radius = if (shown && blurAvailable.value) (progress * MAX_BLUR).toInt() else 0
+        var flags = if (shown) OPEN_FLAGS else CLOSED_FLAGS
         if (radius > 0) flags = flags or WindowManager.LayoutParams.FLAG_BLUR_BEHIND
-        if (params.flags == flags && params.blurBehindRadius == radius) return
+        // Android blocks touches that pass through another app's window unless it is at most
+        // 80% opaque. Keep the window fully transparent while closed and below that limit while
+        // the launcher is still handling the swipe, so the home screen never stops responding.
+        val alpha = when {
+            !shown -> 0f
+            progress >= 1f -> 1f
+            else -> minOf(progress * 1.6f, MAX_PASS_THROUGH_ALPHA)
+        }
+        if (params.flags == flags && params.blurBehindRadius == radius && params.alpha == alpha) return
         params.flags = flags
         params.blurBehindRadius = radius
+        params.alpha = alpha
         windowManager.updateViewLayout(root, params)
     }
 
@@ -239,6 +291,7 @@ class OverlayWindow(
         const val OPEN_THRESHOLD = 0.3f
         const val FLING_VELOCITY = 1000f
         const val MAX_BLUR = 90
+        const val MAX_PASS_THROUGH_ALPHA = 0.8f
 
         const val OPEN_FLAGS = WindowManager.LayoutParams.FLAG_LAYOUT_IN_SCREEN or
             WindowManager.LayoutParams.FLAG_HARDWARE_ACCELERATED or

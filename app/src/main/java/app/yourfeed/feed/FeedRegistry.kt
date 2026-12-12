@@ -51,7 +51,6 @@ object FeedRegistry {
         FeedBlock("gmail", "Gmail", Icons.Rounded.Email, 2, "Gmail unread and important"),
         FeedBlock("outlook", "Outlook", Icons.Rounded.MailOutline, 2, "Outlook unread and flagged"),
         FeedBlock("tasks", "Tasks", Icons.Rounded.CheckCircle, 2, "Microsoft To Do and Keep reminders"),
-        FeedBlock("widgets", "Widgets", Icons.Rounded.Widgets, 1, "Widgets from any app, placed anywhere"),
         FeedBlock("screen", "Screen time", Icons.Rounded.HourglassEmpty, 1, "Android usage access"),
         FeedBlock("teams", "Your teams", Icons.Rounded.SportsSoccer, 3, "Liverpool, Man City, Bayern, Cowboys, 49ers, Mavericks, Lakers, national teams"),
         FeedBlock("parcels", "Packages", Icons.Rounded.LocalShipping, 3, "17TRACK and shipping emails"),
@@ -64,7 +63,9 @@ object FeedRegistry {
 
     private val byId = all.associateBy { it.id }
 
+    /** Widgets aren't in [all]; each one the user adds becomes its own block. */
     fun find(id: String): FeedBlock? = byId[id]
+        ?: if (id.startsWith(app.yourfeed.data.Widgets.PREFIX)) FeedBlock(id, "Widget", Icons.Rounded.Widgets, 1, "") else null
 
     /** Sections that are built. The rest stay out of the feed until their stage arrives. */
     private val built = setOf(SEARCH, AT_A_GLANCE, "weather", "media", "next", "messages", "screen", "photo", "news")
@@ -73,6 +74,7 @@ object FeedRegistry {
     fun unavailableReason(id: String): String? {
         val block = find(id) ?: return "Unknown"
         return when {
+            id.startsWith(app.yourfeed.data.Widgets.PREFIX) -> null
             id !in built -> if (block.stage <= 1) "Coming in the next build" else "Coming in stage ${block.stage}"
             // Media controls need notification access, which only the full version has.
             id == "media" && !app.yourfeed.data.Access.notificationsAvailable -> "Needs Your Feed Full"
