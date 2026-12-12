@@ -1,0 +1,17 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Three stacked rounded tiles: the grouped-list look of the feed. -->
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="108dp"
+    android:height="108dp"
+    android:viewportWidth="108"
+    android:viewportHeight="108">
+    <path
+        android:fillColor="#D6E3FF"
+        android:pathData="M38,34h32a8,8 0,0 1,8 8v2a2,2 0,0 1,-2 2H32a2,2 0,0 1,-2 -2v-2a8,8 0,0 1,8 -8z" />
+    <path
+        android:fillColor="#AAC7FF"
+        android:pathData="M32,49h44a2,2 0,0 1,2 2v6a2,2 0,0 1,-2 2H32a2,2 0,0 1,-2 -2v-6a2,2 0,0 1,2 -2z" />
+    <path
+        android:fillColor="#D6E3FF"
+        android:pathData="M32,62h44a2,2 0,0 1,2 2v2a8,8 0,0 1,-8 8H38a8,8 0,0 1,-8 -8v-2a2,2 0,0 1,2 -2z" />
+</vector>
